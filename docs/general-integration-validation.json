@@ -1,0 +1,173 @@
+{
+  "checked_at": "2026-10-19T06:43:00.314769+00:00",
+  "execution": "source_cli_current_time",
+  "simulation": true,
+  "evidence_basis": "previously_reviewed_document_fixture_no_new_source_verification",
+  "state": "awaiting_approval",
+  "id": "wx-ollama-structured-output",
+  "body_chars": 1174,
+  "preview_html": "reports/general-final/previews/wx-ollama-structured-output/preview.html",
+  "approval": null,
+  "writer_receipt": {
+    "actual_cost_usd": 0,
+    "billing_possible": false,
+    "connection_hash": "bcb64dd096027c20446719406f0cc7e4793b4f77dc5759460a187fc4a8ec5544",
+    "cost_basis": "synthetic_mock_budget_not_provider_price",
+    "estimated_cost_usd": 0.02,
+    "model": "mock-writer",
+    "network_calls": 0,
+    "paid_calls": 0,
+    "prompt_hash": "2531d240b10244a617855f24505d46c3fd6115eac6d152b25d1297b5caa87492",
+    "protocol_version": "chat-completions-text-v1",
+    "provider": "offline_contract",
+    "provider_response_id": "offline-demo-writer",
+    "reported_model": null,
+    "request_hash": "f094b27d1eafb114d1e1911a2716151de8542aa09b9fe1b2f6891a9b9692f6a8",
+    "requested_model": "mock-writer",
+    "response_hash": "0e2203ac2a9e79cfd543945438a524b3a7f9fdb952a7ee5d664ad5d38e718715",
+    "role": "writer",
+    "simulation": true,
+    "stage": "writer",
+    "usage": {
+      "basis": "mock_wire_response_not_billed",
+      "completion_tokens": 1400,
+      "prompt_tokens": 900,
+      "simulation": true,
+      "total_tokens": 2300
+    }
+  },
+  "independent_review": {
+    "article_hash": "a54cc827f42904a0340df89468873c1dfaa2f75011a9fa673f39a69406398ca9",
+    "blockers": [],
+    "checks": {
+      "ai_label": true,
+      "attribution": true,
+      "facts": true,
+      "image_rights": true,
+      "no_fabricated_experience": true,
+      "original_composition": true,
+      "originality_declaration": true,
+      "timeliness": true,
+      "title_matches": true
+    },
+    "claim_checks": [
+      {
+        "index": 0,
+        "supported": true
+      },
+      {
+        "index": 1,
+        "supported": true
+      },
+      {
+        "index": 2,
+        "supported": true
+      },
+      {
+        "index": 3,
+        "supported": true
+      }
+    ],
+    "human_review_required": true,
+    "issues": [],
+    "limitations": [
+      "simulated_response_not_independent_fact_verification",
+      "local_rules_and_full_human_review_still_required",
+      "similarity_is_not_compliance_proof"
+    ],
+    "passed": true,
+    "receipt": {
+      "actual_cost_usd": 0,
+      "billing_possible": false,
+      "connection_hash": "bcb64dd096027c20446719406f0cc7e4793b4f77dc5759460a187fc4a8ec5544",
+      "cost_basis": "synthetic_mock_budget_not_provider_price",
+      "estimated_cost_usd": 0.01,
+      "model": "mock-reviewer",
+      "network_calls": 0,
+      "paid_calls": 0,
+      "prompt_hash": "ed2552dfa33ef8c7b0a5593f629df7d7f99667924f804fc939551febb02883ae",
+      "protocol_version": "chat-completions-text-v1",
+      "provider": "offline_contract",
+      "provider_response_id": "offline-demo-reviewer",
+      "reported_model": null,
+      "request_hash": "14deedd50254b14823486e8ca13e4394b37cc4d2373f751efbcc58dede58bcb8",
+      "requested_model": "mock-reviewer",
+      "response_hash": "56a8a3b4aab33f110f42d6fefb0ab77cb1fdd2ca4c63cfb7562a2bfdb4204cba",
+      "role": "independent_reviewer",
+      "simulation": true,
+      "stage": "reviewer",
+      "usage": {
+        "basis": "mock_wire_response_not_billed",
+        "completion_tokens": 1400,
+        "prompt_tokens": 900,
+        "simulation": true,
+        "total_tokens": 2300
+      }
+    },
+    "reviewed_at": "2026-10-19T06:43:00.195550+00:00",
+    "simulation": true,
+    "verdict": "pass"
+  },
+  "model_plan": {
+    "inspection_only": true,
+    "simulation": true,
+    "network_calls": 0,
+    "credentials_read": false,
+    "state_mutations": 0,
+    "actual_paid_usd": 0,
+    "ready_for_paid_calls": false,
+    "connection": {
+      "protocol_version": "chat-completions-text-v1",
+      "connection": {
+        "endpoint": "https://models.example.com/v1/chat/completions",
+        "provider": "offline_contract",
+        "writer_model": "mock-writer",
+        "reviewer_model": "mock-reviewer",
+        "response_format": "json_schema",
+        "max_completion_tokens": 4096,
+        "token_field": "max_completion_tokens"
+      },
+      "connection_hash": "bcb64dd096027c20446719406f0cc7e4793b4f77dc5759460a187fc4a8ec5544"
+    },
+    "composition_binding": "30bc4dfd297ea6a07ce78f3ff93d8f954fa29a3d442d7c41a182013319a5bc4b",
+    "writer_request_hash": "f094b27d1eafb114d1e1911a2716151de8542aa09b9fe1b2f6891a9b9692f6a8",
+    "writer_request_bytes": 6016,
+    "input_tokens": null,
+    "output_token_limit": 4096,
+    "reviewer_request": "built_only_after_writer_content_is_validated",
+    "provider_price_snapshot": null,
+    "maximum_paid_cost_usd": null,
+    "blockers": [
+      "paid_calls_not_authorized",
+      "provider_models_and_protocol_confirmation",
+      "source_data_transfer_authorization",
+      "credential_provider_confirmation",
+      "provider_price_and_all_fee_components_confirmation",
+      "live_budget_reservation_settlement_and_unknown_result_recovery_not_enabled"
+    ],
+    "limitations": [
+      "input_structure_checked_not_independent_fact_verification",
+      "no_provider_compatibility_or_model_quality_validation",
+      "mock_budget_amounts_are_not_provider_prices"
+    ]
+  },
+  "actual_source_requests": 0,
+  "actual_paid_model_calls": 0,
+  "actual_wechat_uploads": 0,
+  "production_deployments": 0,
+  "general_topics_tested": {
+    "test": "test_two_unrelated_topics_and_categories_reach_preview_without_fixed_fixture",
+    "subjects": [
+      "synthetic_configuration_design",
+      "synthetic_project_introduction"
+    ],
+    "categories": [
+      "ai_tools",
+      "project_intro"
+    ],
+    "published": false
+  },
+  "public_https_tests": "memory_socket_tls_http_replacements_only",
+  "real_provider_compatibility_verified": false,
+  "paid_budget_settlement_enabled": false
+}

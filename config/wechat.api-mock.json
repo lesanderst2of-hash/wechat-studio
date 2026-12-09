@@ -1,0 +1,7 @@
+{
+  "mode": "mock",
+  "draft_backend": "wechat_api_mock",
+  "upload_enabled": false,
+  "schedule_enabled": false,
+  "paid_model_enabled": false
+}

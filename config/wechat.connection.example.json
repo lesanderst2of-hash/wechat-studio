@@ -1,0 +1,20 @@
+{
+  "version": "wechat-draft-connection-v1",
+  "account_fingerprint": null,
+  "account_permissions_confirmed": false,
+  "api_contract_confirmed": false,
+  "network_access_confirmed": false,
+  "credential_access_confirmed": false,
+  "capabilities": {
+    "stable_token": false,
+    "cover_upload": false,
+    "inline_upload": false,
+    "draft_create": false,
+    "draft_update": false,
+    "draft_read": false,
+    "draft_list": false
+  },
+  "max_write_attempts": 3,
+  "max_query_requests": 50,
+  "max_scan_items": 200
+}

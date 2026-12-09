@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+state/
+reports/
+*.sqlite3*
+dist/
+*.egg-info/

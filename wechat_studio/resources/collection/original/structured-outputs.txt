@@ -1,0 +1,14 @@
+LOCAL MOCK ORIGINAL-DOCUMENT EXCERPT — NOT A NEW NETWORK RETRIEVAL
+
+Source: https://docs.ollama.com/capabilities/structured-outputs
+Publisher: Ollama
+
+This fixture reuses the short public-document evidence already recorded in the
+project's reviewed example. It is an excerpt, not a mirror of the complete page.
+The real page, permissions and current behavior require another human check
+before a future draft can be approved.
+
+The format parameter accepts a JSON schema.
+
+Fixture note: the example discusses documented output structure. It does not
+report a local execution, benchmark, measured accuracy or promised business result.

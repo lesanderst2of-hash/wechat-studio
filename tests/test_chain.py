@@ -1,0 +1,134 @@
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+from tests.helpers import NOW, config
+from wechat_studio.chain import read_original, run_chain
+from wechat_studio.cli import main
+from wechat_studio.collection import MockSourceTransport
+from wechat_studio.discovery import import_discovery_results
+from wechat_studio.models import DEFAULT_MOCK_CONNECTION, ChatCompletionsClient, MockChatTransport
+from wechat_studio.safety import canonical
+from wechat_studio.workflow import Workflow
+
+URL = "https://api.zhihu.com/articles/555"
+SENTENCE = "链路测试文档说明了显式配置字段的含义与适用边界。"
+
+
+def report(*urls):
+    items = [{"key": "k" + str(i), "source": "zhihu", "provider": "tikhub",
+              "source_id": url.rsplit("/", 1)[-1], "title": "知乎文章" + str(i),
+              "url": url, "author": "测试作者", "excerpt": "摘要",
+              "published_at_raw": None, "fetched_at": NOW.isoformat(),
+              "rights_status": "unknown", "verified": False, "primary": False,
+              "review_status": "pending", "untrusted_source_content": True}
+             for i, url in enumerate(urls)]
+    return {"mode": "live", "provider": "tikhub", "keyword": "测试",
+            "results": [{"source": "zhihu", "ok": True, "endpoint": "zhihu-search",
+                         "fetched_at": NOW.isoformat(),
+                         "normalization": {"status": "best_effort", "items": items,
+                                           "skipped": 0, "duplicates": 0}}],
+            "items": items}
+
+
+def wire(content, suffix):
+    return {"id": "mock-" + suffix, "choices": [{"index": 0, "finish_reason": "stop",
+            "message": {"role": "assistant", "content": canonical(content), "refusal": None}}],
+            "usage": {"prompt_tokens": 500, "completion_tokens": 200, "total_tokens": 700}}
+
+
+class ChainTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.work = Workflow(self.root / "state.sqlite3", config(), clock=lambda: NOW)
+        self.addCleanup(self.work.close)
+        document = {"title": "链路测试文档", "text": SENTENCE + "其余内容只用于填充文档长度。" * 4}
+        self.transport = MockSourceTransport(
+            {URL: {"body": json.dumps(document, ensure_ascii=False).encode(),
+                   "content_type": "application/json"}})
+
+    def prepared_client(self, rep):
+        """A writer that correctly cites the enriched document.
+
+        Its claims still cannot pass: the document is not a primary source.
+        The reviewer response is never reached, so only the writer is queued.
+        """
+        import_discovery_results(self.work.store, rep, self.work.cfg)
+        row = self.work.store.db.execute(
+            "SELECT id, payload FROM wc_topics WHERE payload LIKE ?", ("%" + URL + "%",)).fetchone()
+        topic = {"topic_id": row[0], **json.loads(row[1])}
+        evidence = read_original(topic, self.transport, now=NOW)
+        writer = {"topic_id": topic["topic_id"], "category": "ai_tools",
+                  "title": "链路测试：先打通再谈质量",
+                  "abstract": "这是一份离线链路测试稿，只验证串联是否成立。",
+                  "sections": [{"heading": "链路如何走完", "paragraphs": [
+                      "本稿由一键链路在离线模拟下生成：发现报告先导入选题池，再读取原文，最后进入起稿与独立审核。文档说明了显式配置字段的含义与适用边界。",
+                      "读者不需要把这份测试稿当作真实内容；它存在的意义只是证明每一步的门禁都被真实走过，而不是被跳过或伪造。"]}],
+                  "claims": [{"text": "测试文档说明了显式配置字段。", "source_ids": [evidence["id"]],
+                              "evidence_quote": "说明了显式配置字段的含义与适用边界"}],
+                  "source_ids": [evidence["id"]], "ai_assisted": True,
+                  "originality_declaration": False}
+        return ChatCompletionsClient(DEFAULT_MOCK_CONNECTION,
+                                     MockChatTransport([wire(writer, "w")]))
+
+    def test_chain_reaches_compose_and_records_the_evidence_gate(self):
+        # A single discovered article is not sufficient evidence to draft
+        # from (minimum source count, primary-source and plan gates behind
+        # it), so the chain must surface the gate's verdict, not invent one.
+        rep = report(URL)
+        result = run_chain(self.work, rep, transport=self.transport,
+                           client=self.prepared_client(rep),
+                           output_dir=str(self.root / "out"))
+        self.assertEqual(result["state"], "blocked_at_compose")
+        self.assertFalse(result["composed"])
+        # prepared_client already imported once to learn the ids; the chain's
+        # own import is therefore an idempotent duplicate, not a failure.
+        self.assertEqual(result["import"]["duplicates_ignored"], 1)
+        self.assertEqual(result["attempts"], [])
+        self.assertEqual(result["compose_error"], "composition_evidence_insufficient")
+        self.assertTrue(result["cover"]["placeholder"])
+        self.assertTrue((self.root / "out" / "cover.png").exists())
+
+    def test_chain_blocks_at_enrich_and_records_every_attempt(self):
+        rep = report(URL, "https://api.zhihu.com/articles/777")
+        result = run_chain(self.work, rep, transport=MockSourceTransport({}),
+                           output_dir=str(self.root / "out"))
+        self.assertEqual(result["state"], "blocked_at_enrich")
+        self.assertFalse(result["composed"])
+        self.assertEqual(len(result["attempts"]), 2)
+        self.assertTrue(all(a["stage"] == "enrich" for a in result["attempts"]))
+
+    def test_cli_keyword_without_live_search_is_refused(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = main(["--state", str(self.root / "cli.sqlite3"), "chain",
+                         "--keyword", "人工智能", "--output", str(self.root / "o")])
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(output.getvalue())["error"],
+                         "chain_live_search_not_enabled")
+
+    def test_cli_from_report_runs_and_writes_chain_result(self):
+        rep = report(URL)
+        report_path = self.root / "report.json"
+        report_path.write_text(json.dumps(rep, ensure_ascii=False))
+        cfg_path = self.root / "cfg.json"
+        cfg_path.write_text(json.dumps({"body_min_chars": 20}))
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = main(["--state", str(self.root / "cli2.sqlite3"), "--config", str(cfg_path),
+                         "chain", "--from-report", str(report_path),
+                         "--output", str(self.root / "chain-out")])
+        self.assertEqual(code, 0)
+        saved = json.loads((self.root / "chain-out" / "chain-result.json").read_text())
+        # Fixture transport has no zhihu documents: the chain must stop honestly.
+        self.assertEqual(saved["state"], "blocked_at_enrich")
+        self.assertTrue((self.root / "chain-out" / "search-report.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

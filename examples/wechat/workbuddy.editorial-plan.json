@@ -1,0 +1,64 @@
+{
+  "version": "evidence-outline-v1",
+  "target_reader": "准备把 AI 回答接到表格或业务流程，需要判断字段设计与验证边界的开发者和产品负责人。",
+  "reader_question": "把 AI 回答接进程序前，应该先约定哪些字段，又该怎样处理缺失值、错误结果和运行环境限制？",
+  "angle": "沿用既有 Ollama 结构化输出专题，从字段设计和失败退出解释接入边界；仅作 Markdown 导入演练，不宣布新发布，不声称模型实测。",
+  "outline": [
+    {
+      "heading": "让回答有固定形状",
+      "purpose": "解释先确定字段再接程序的读者任务；将官方接口事实与本文接入建议分开。",
+      "source_ids": [
+        "ollama-docs"
+      ]
+    },
+    {
+      "heading": "从最小字段表开始",
+      "purpose": "给出最小字段设计的建议，明确这不是官方最佳配置或实测结论。",
+      "source_ids": [
+        "ollama-docs"
+      ]
+    },
+    {
+      "heading": "JSON 与字段约束要分清",
+      "purpose": "依据 chat API 文档区分 JSON 格式与 schema 字段约束，并说明应用侧仍需校验。",
+      "source_ids": [
+        "ollama-chat-api"
+      ]
+    },
+    {
+      "heading": "缺失信息是一种有效结果",
+      "purpose": "把缺失值、补充资料与失败退出写清；安全边界属于本文建议，不冒称官方保证。",
+      "source_ids": [
+        "ollama-docs"
+      ]
+    },
+    {
+      "heading": "核对运行环境，再安排接入",
+      "purpose": "交代当前云端限制和旧公告的可见日期，不将既有能力当作今日新闻。",
+      "source_ids": [
+        "ollama-docs",
+        "ollama-blog"
+      ]
+    }
+  ],
+  "source_ids": [
+    "ollama-docs",
+    "ollama-chat-api",
+    "ollama-blog"
+  ],
+  "pending_items": [],
+  "ready_for_draft": true,
+  "stages": [
+    "material",
+    "target_reader",
+    "angle",
+    "outline",
+    "draft",
+    "editor_check"
+  ],
+  "limitations": [
+    "planning_is_not_fact_verification_or_human_approval",
+    "no_mandatory_persona_question_number_table_or_exclusivity_ratio"
+  ],
+  "plan_hash": "9eed2518e54803b67e49783e41726cb2d3e62e9459e431d1c28bf5a9669a81bb"
+}

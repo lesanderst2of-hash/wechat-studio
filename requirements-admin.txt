@@ -1,0 +1,8 @@
+# Optional admin-only runtime; the original offline/local CLI has no new dependencies.
+# Pins are the versions used for this local validation, not a security-audit guarantee.
+# httpx is required by starlette.testclient and is not imported by the draft CLI.
+starlette==0.50.0
+uvicorn==0.48.0
+PyJWT[crypto]==2.13.0
+cryptography==46.0.4
+httpx==0.28.1

@@ -1,0 +1,256 @@
+"""Hot-lead drafting and the separate publish gate. No live network."""
+
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+from tests.helpers import NOW, config
+from wechat_studio.adapter import CapabilityUnconfirmed, InvalidPayload
+from wechat_studio.cli import main, parser
+from wechat_studio.composition import REVIEW_CHECKS, generate_draft
+from wechat_studio.draft_release import (RELEASE_PATH, ReleaseClient, ReleaseHTTPS,
+                                         ReleaseRefused, build_release_client)
+from wechat_studio.editorial import content_hash
+from wechat_studio.models import DEFAULT_MOCK_CONNECTION, ChatCompletionsClient, MockChatTransport
+from wechat_studio.safety import WorkflowError, canonical
+from wechat_studio.studio_flow import cite_lead, run_studio_flow
+from wechat_studio.wechat_http import WechatHTTPS
+from wechat_studio.wechat_tokens import account_fingerprint
+from wechat_studio.workflow import Workflow
+
+URL = "https://www.zhihu.com/question/555"
+TITLE = "热点摘要怎么用"
+EXCERPT = "平台返回的摘要只说明讨论已经出现，不能代替打开原文核对时间、作者和完整表述。" * 3
+
+
+def report(excerpt=EXCERPT):
+    item = {"key": "k", "source": "zhihu", "provider": "tikhub", "source_id": "555",
+            "title": TITLE, "url": URL, "author": "测试作者", "excerpt": excerpt,
+            "published_at_raw": None, "fetched_at": NOW.isoformat(),
+            "rights_status": "unknown", "verified": False, "primary": False,
+            "review_status": "pending", "untrusted_source_content": True}
+    return {"mode": "live", "provider": "tikhub", "keyword": "人工智能",
+            "items": [item], "results": []}
+
+
+def wire(content):
+    return {"id": "mock-flow", "choices": [{"index": 0, "finish_reason": "stop",
+            "message": {"role": "assistant", "content": canonical(content), "refusal": None}}],
+            "usage": {"prompt_tokens": 400, "completion_tokens": 200, "total_tokens": 600}}
+
+
+def writer_for(topic, evidence):
+    return {"topic_id": topic["topic_id"], "category": "ai_tools",
+            "title": "热点不能直接当事实", "abstract": "用平台摘要组织一篇待审核的公众号说明。",
+            "sections": [{"heading": "摘要只是线索", "paragraphs": [
+                TITLE + "。读者看到的是重新组织后的说明，主张只引用平台摘要里的原句。"
+                + EXCERPT[:24]]}],
+            "claims": [{"text": "平台摘要说明讨论已经出现。", "source_ids": ["lead"],
+                        "evidence_quote": evidence[0]["excerpt"][:24]}],
+            "source_ids": ["lead"], "ai_assisted": True, "originality_declaration": False}
+
+
+class StudioFlowTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.work = Workflow(self.root / "state.sqlite3", config(), clock=lambda: NOW)
+        self.addCleanup(self.work.close)
+
+    def client(self, *contents):
+        return ChatCompletionsClient(
+            DEFAULT_MOCK_CONNECTION, MockChatTransport([wire(item) for item in contents]))
+
+    def test_ranking_stops_before_any_model_call(self):
+        result = run_studio_flow(self.work, report(), output_dir=self.root / "out")
+        self.assertEqual(result["state"], "leads_ready")
+        self.assertEqual(result["usable"], 1)
+        self.assertEqual(result["publications"], 0)
+        self.assertFalse((self.root / "out" / "cover.png").exists())
+
+    def test_short_excerpt_is_not_cited(self):
+        result = run_studio_flow(self.work, report("太短"), output_dir=self.root / "out",
+                                 cite_lead_ok=True, client=self.client({}))
+        self.assertEqual(result["state"], "blocked")
+        self.assertEqual(result["reason"], "no_citable_hot_lead")
+
+    def test_cited_lead_reaches_approval_and_mock_upload_does_not_publish(self):
+        topic, evidence = cite_lead(report()["items"][0], category="ai_tools", now=NOW)
+        written = writer_for(topic, evidence)
+        probe = self.client(written)
+        from wechat_studio.studio_flow import _cover
+        article = generate_draft(
+            topic, evidence, [_cover(self.root / "probe", None, title=topic["title"])],
+            probe, cfg=self.work.cfg, now=NOW)["article"]
+        review = {"topic_id": topic["topic_id"], "article_hash": content_hash(article),
+                  "verdict": "pass", "checks": {key: True for key in REVIEW_CHECKS},
+                  "claim_checks": [{"index": 0, "supported": True}], "issues": [],
+                  "human_review_required": True}
+        calls = []
+        result = run_studio_flow(
+            self.work, report(), output_dir=self.root / "out", cite_lead_ok=True,
+            client=self.client(written, review), reviewer="审核编辑",
+            confirm_content=True, ack_manual_flags=True, confirm_upload=True,
+            confirm_release=True, release_factory=lambda: calls.append("release"))
+        self.assertEqual(calls, [])
+        self.assertEqual(result["state"], "draft_uploaded")
+        self.assertEqual(result["release_status"], "not_sent")
+        self.assertEqual(result["release_reason"], "simulation_draft_exported")
+        self.assertEqual(result["publications"], 0)
+        self.assertEqual(result["mass_sends"], 0)
+        self.assertEqual(result["writer"], "recorded_responses")
+        self.assertTrue((self.root / "out" / "export" / "article.json").is_file())
+        self.assertTrue((self.root / "out" / "export" / "delivery.json").is_file())
+        rows = self.work.store.all()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["state"], "draft_uploaded")
+        self.assertIn("platform_snippet_not_independently_fetched",
+                      rows[0]["review"]["manual_flags"])
+        self.assertTrue(rows[0]["receipt"]["simulation"])
+        self.assertEqual(rows[0]["article"]["title"], TITLE)
+        self.assertNotIn("不能直接当事实", rows[0]["article"]["title"])
+
+    def test_draft_only_policy_refuses_release_without_calling_factory(self):
+        self.work.cfg["draft_only_auto_approve"] = True
+        calls = []
+        with self.assertRaisesRegex(WorkflowError, "release_disabled_by_draft_only_policy"):
+            run_studio_flow(self.work, report(), output_dir=self.root / "out",
+                            cite_lead_ok=True, confirm_release=True,
+                            release_factory=lambda: calls.append("release"))
+        self.assertEqual(calls, [])
+        self.assertEqual(self.work.store.all(), [])
+
+    def test_publish_command_stays_unavailable(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+            parser().parse_args(["publish"])
+        self.assertEqual(error.exception.code, 2)
+
+    def test_release_before_upload_still_refuses(self):
+        topic, evidence = cite_lead(report()["items"][0], category="ai_tools", now=NOW)
+        written = writer_for(topic, evidence)
+        probe = self.client(written)
+        from wechat_studio.studio_flow import _cover
+        article = generate_draft(
+            topic, evidence, [_cover(self.root / "probe", None, title=topic["title"])],
+            probe, cfg=self.work.cfg, now=NOW)["article"]
+        review = {"topic_id": topic["topic_id"], "article_hash": content_hash(article),
+                  "verdict": "pass", "checks": {key: True for key in REVIEW_CHECKS},
+                  "claim_checks": [{"index": 0, "supported": True}], "issues": [],
+                  "human_review_required": True}
+        with self.assertRaisesRegex(WorkflowError, "release_requires_live_draft"):
+            run_studio_flow(
+                self.work, report(), output_dir=self.root / "out", cite_lead_ok=True,
+                client=self.client(written, review), reviewer="审核编辑",
+                confirm_content=True, ack_manual_flags=True, confirm_release=True)
+
+    def test_cli_offline_writer_exports_simulated_draft(self):
+        root = Path(__file__).resolve().parents[1]
+        out = io.StringIO()
+        output = self.root / "e2e-out"
+        with redirect_stdout(out):
+            code = main(["--config", str(root / "config" / "wechat.json"),
+                         "--state", str(self.root / "e2e.sqlite3"), "flow",
+                         "--from-report", str(root / "examples" / "wechat" / "hot-lead.tikhub.json"),
+                         "--cite-lead", "--offline-writer", "--reviewer", "流程审核",
+                         "--confirm-content", "--ack-manual-flags", "--confirm-upload",
+                         "--confirm-release", "--output", str(output)])
+        self.assertEqual(code, 0, out.getvalue())
+        result = json.loads(out.getvalue())
+        self.assertEqual(result["state"], "draft_uploaded")
+        self.assertEqual(result["writer"], "offline_template")
+        self.assertEqual(result["release_status"], "not_sent")
+        self.assertEqual(result["release_reason"], "simulation_draft_exported")
+        self.assertEqual(result["publications"], 0)
+        self.assertEqual(result["mass_sends"], 0)
+        self.assertEqual(result["usable"], 1)
+        self.assertEqual([step["name"] for step in result["steps"]],
+                         ["rank", "cite", "compose", "rule_review", "approve", "upload",
+                          "release", "export"])
+        self.assertTrue((output / "export" / "article.json").is_file())
+        self.assertTrue((output / "export" / "preview.html").is_file())
+        self.assertTrue((output / "export" / "body.html").is_file())
+        self.assertTrue((output / "export" / "delivery.json").is_file())
+        self.assertTrue((output / "flow-result.json").is_file())
+        delivery = json.loads((output / "export" / "delivery.json").read_text(encoding="utf-8"))
+        self.assertTrue(delivery["simulation"])
+        self.assertEqual(delivery["publications"], 0)
+        self.assertRegex(delivery["receipt"]["media_id"], r"mock-draft-[a-f0-9]{32}")
+        article = json.loads((output / "export" / "article.json").read_text(encoding="utf-8"))
+        self.assertEqual(article["title"], "人工智能摘要怎么读")
+        self.assertNotIn("不能直接当事实", article["title"])
+
+    def test_offline_writer_conflicts_with_live_model(self):
+        path = self.root / "report.json"
+        path.write_text(json.dumps(report()), encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(["--state", str(self.root / "cli.sqlite3"), "flow",
+                         "--from-report", str(path), "--cite-lead", "--offline-writer",
+                         "--responses", str(self.root / "unused-responses.json"),
+                         "--output", str(self.root / "cli-out")])
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(out.getvalue())["error"], "flow_writer_conflict")
+
+    def test_cli_lists_leads_without_a_model(self):
+        path = self.root / "report.json"
+        path.write_text(json.dumps(report()), encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(["--state", str(self.root / "cli.sqlite3"), "flow",
+                         "--from-report", str(path), "--output", str(self.root / "cli-out")])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out.getvalue())["state"], "leads_ready")
+
+    def test_release_transport_rejects_mass_send_before_dns(self):
+        fingerprint = account_fingerprint("MEMORY_ONLY_APP_ID")
+        draft = WechatHTTPS(fingerprint, allow_network=True)
+        release = ReleaseHTTPS(fingerprint, allow_network=True)
+        with patch("wechat_studio.http_reader.socket.getaddrinfo") as dns:
+            with self.assertRaises(InvalidPayload):
+                draft.request("POST", RELEASE_PATH, query={"access_token": "A" * 16}, json={})
+            with self.assertRaises(InvalidPayload):
+                release.request("POST", "/cgi-bin/message/mass/sendall",
+                                query={"access_token": "A" * 16}, json={})
+            with self.assertRaises(CapabilityUnconfirmed):
+                ReleaseHTTPS(fingerprint, allow_network=False).request(
+                    "POST", RELEASE_PATH, query={"access_token": "A" * 16},
+                    json={"media_id": "draft-1"})
+        dns.assert_not_called()
+
+    def test_submit_draft_sends_one_publish_and_no_broadcast(self):
+        seen = {}
+
+        class Transport:
+            def request(self, method, path, *, query=None, json=None, body=None, headers=None):
+                seen["method"] = method
+                seen["path"] = path
+                seen["body"] = json
+                seen["query_has_token"] = "access_token" in query
+                return {"errcode": 0, "publish_id": 10001}
+
+        class Tokens:
+            def get_token(self):
+                return "A" * 24
+
+        result = ReleaseClient(Transport(), Tokens()).submit_draft("draft-10001")
+        self.assertEqual(seen["path"], RELEASE_PATH)
+        self.assertEqual(seen["body"], {"media_id": "draft-10001"})
+        self.assertEqual(result["publish_id"], "10001")
+        self.assertFalse(result["mass_send"])
+        self.assertNotIn("access_token", result)
+
+    def test_release_client_is_not_built_without_opt_in(self):
+        called = []
+        with self.assertRaises(ReleaseRefused):
+            build_release_client({}, lambda: called.append("provider"), allow_live=False,
+                                 confirm=False, transport_factory=lambda _fp: called.append("net"))
+        self.assertEqual(called, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

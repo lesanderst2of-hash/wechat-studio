@@ -1,0 +1,10 @@
+# 每 10 分钟只读拉取仓库，再把 articles/ 同步到公众号草稿箱。
+# 不删除文章目录，不提交，不推送。不发表、不调用 freepublish、不群发。
+# 程序内 schedule_enabled 保持 false。
+# 只读 deploy key 或 fine-grained token 放在 /etc/wechat-studio，权限 600。
+# Ubuntu cron 认 CRON_TZ。
+SHELL=/bin/bash
+PATH=/usr/bin:/bin
+CRON_TZ=Asia/Shanghai
+WECHAT_STUDIO_DATA=/var/lib/wechat-studio
+*/10 * * * * wechat-studio /opt/wechat-studio/deploy/pull-articles.sh && cd /opt/wechat-studio && if [ -f /etc/wechat-studio/daily.env ]; then set -a; . /etc/wechat-studio/daily.env; set +a; fi && /usr/bin/python3 -m wechat_studio --config /etc/wechat-studio/wechat.json sync-articles --articles /var/lib/wechat-studio/repo/articles --live --allow-live --wechat-connection /etc/wechat-studio/wechat.connection.json --credentials-file /etc/wechat-studio/credentials.json >> /var/lib/wechat-studio/reports/sync-articles.log 2>&1

@@ -1,0 +1,182 @@
+{
+  "id": "wx-workbuddy-markdown",
+  "category": "ai_tools",
+  "title": "把 AI 回答接进程序前，先用 Ollama 定好字段",
+  "abstract": "用官方文档看懂结构化输出：怎样约定字段、处理缺失值，以及为什么格式正确之后还要核对事实。本文为文档解读，未做性能实测。",
+  "author": "内容工作台",
+  "ai_assisted": true,
+  "originality_declaration": false,
+  "sections": [
+    {
+      "heading": "",
+      "paragraphs": [
+        "> 本文复用本项目既有 Ollama 文档解读，演练 Markdown 导入和手机排版，不是新选题，也未运行模型或进行效果实测。\n\n## 让回答有固定形状\n\n如果准备把一段 AI 回答放进表格或接到后续程序，值得先想清楚：程序究竟需要哪些字段。以整理产品更新为例，所需的可能是产品名、更新日期和资料链接，而不是一段语气流畅的介绍。字段边界不清楚，后面就很难判断信息缺了什么。\n\nOllama 的结构化输出提供了一种约定格式的办法。官方文档说明，可以把 JSON schema 放进 format 参数，描述希望返回的数据结构。[1] 它适合讨论的是接口怎么接、数据怎么读；至于某个字段里的内容是否真实，仍需要另设核对步骤。\n\n## 从最小字段表开始\n\n一个便于起步的练习，是拿一份已获准使用的产品说明，要求模型整理三个字段：名称、发布日期、原文链接。先写清每个字段的类型，再约定哪些必须出现。日期在资料里找不到时，应该允许为空；链接也应能回到实际提供的资料，不能让模型为了填满表格临时补一个。\n\n这里的字段设计是本文的建议方案，并非官方产品示例或已经测得的最佳配置。实际开始时，可以先保留很少的字段，用几份自己能够逐项核对的材料观察失败情况，再决定是否扩展，避免一开始就把复杂业务规则塞进同一份结构。\n\n![自制流程示意：原始文字、字段约束与独立校验，非实测结果](asset:flow)\n\n## JSON 与字段约束要分清\n\nOllama 的 chat API 文档列出，format 可以使用 json，也可以使用 JSON schema。[2] 对接程序时，这个区别值得留意：只约定返回 JSON，与进一步描述对象有哪些属性、属性是什么类型，是两层不同的要求。写接收程序之前，先明确自己需要哪一层。\n\n拿到结果后，应用侧仍应检查字段、类型和必填项。格式通过以后，再按来源核对名称、日期和链接。本文建议把“结构校验失败”与“事实核对失败”分别记录：前者便于修正接口契约，后者提示资料或内容存在问题。两者都不宜直接进入发布队列。\n\n## 缺失信息是一种有效结果\n\n假设原文只写了功能说明，没有发布日期，把日期留空比填入猜测更有用。工作流可以把这条结果送去补充资料，也可以暂时跳过。结构化输出的使用价值，需要连同这些退出路径一起设计；不能因为返回内容能被程序解析，就默认可以直接对外展示。\n\n同样，资料里的文字应作为待整理的数据处理。若其中夹带要求改变任务、补造信息或执行其他操作的语句，接收程序不应据此扩大权限。这是本文对接入流程的建议，不代表结构化输出本身已经提供了完整的安全审查。\n\n## 核对运行环境，再安排接入\n\n截至本次核对，Ollama 当前文档注明，其云服务暂不支持结构化输出。[1] 因此，决定接入前应对照自己实际使用的环境核实能力。这个限制来自当前文档，后续可能变化，不能把本地接口的示例直接视为云端支持的证明。\n\n官方在 2024 年 12 月 6 日发布过相关介绍。[3] 本文是对既有能力的实践解读，不将旧公告包装成今天的新发布，也没有运行模型、比较速度或测试准确率。若要采用，先用可人工复核的小样本走通“定义字段、接收结果、核对原文、失败退出”这一条路径，再判断它是否适合自己的任务。\n"
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "text": "Ollama 官方文档说明，可将 JSON schema 提供给 format 字段。",
+      "source_ids": [
+        "ollama-docs"
+      ],
+      "evidence_quote": "Provide a JSON schema"
+    },
+    {
+      "text": "截至核对时，Ollama 官方文档注明云服务暂不支持结构化输出。",
+      "source_ids": [
+        "ollama-docs"
+      ],
+      "evidence_quote": "does not support structured outputs"
+    },
+    {
+      "text": "chat API 的 format 可接受 json 或 JSON schema。",
+      "source_ids": [
+        "ollama-chat-api"
+      ],
+      "evidence_quote": "Can be `json` or a JSON schema"
+    },
+    {
+      "text": "官方结构化输出介绍页标注日期为 2024 年 12 月 6 日。",
+      "source_ids": [
+        "ollama-blog"
+      ],
+      "evidence_quote": "December 6, 2024"
+    }
+  ],
+  "sources": [
+    {
+      "id": "ollama-docs",
+      "title": "Structured Outputs",
+      "url": "https://docs.ollama.com/capabilities/structured-outputs",
+      "publisher": "Ollama",
+      "published_at": null,
+      "retrieved_at": "2026-10-19T08:14:46.990620+00:00",
+      "origin_id": "ollama",
+      "primary": true,
+      "excerpt": "短原文：Provide a JSON schema；does not support structured outputs。核对笔记（自行概括）：页面演示将 JSON schema 放入 format；页面顶部说明其云服务当前不支持结构化输出。官方文档未显示本页发布日期。",
+      "kind": "primary_document",
+      "verified": true
+    },
+    {
+      "id": "ollama-chat-api",
+      "title": "Generate a chat message",
+      "url": "https://docs.ollama.com/api/chat",
+      "publisher": "Ollama",
+      "published_at": null,
+      "retrieved_at": "2026-10-19T08:14:46.990620+00:00",
+      "origin_id": "ollama",
+      "primary": true,
+      "excerpt": "短原文：Can be `json` or a JSON schema。核对笔记（自行概括）：chat 接口的请求体中，format 的说明列出上述两种取值方式。官方文档未显示本页发布日期。",
+      "kind": "primary_document",
+      "verified": true
+    },
+    {
+      "id": "ollama-blog",
+      "title": "Structured outputs",
+      "url": "https://ollama.com/blog/structured-outputs",
+      "publisher": "Ollama",
+      "published_at": null,
+      "published_date": "2024-12-06（页面仅标日期，未给时区与时分）",
+      "retrieved_at": "2026-10-19T08:14:46.990620+00:00",
+      "origin_id": "ollama",
+      "primary": true,
+      "excerpt": "短原文：December 6, 2024。核对笔记（自行概括）：这是官方结构化输出介绍页的可见日期。页面介绍该能力及使用方式；本文不把该日期当作完整时间戳，也不将公告当作当日新闻。",
+      "kind": "primary_document",
+      "verified": true
+    }
+  ],
+  "assets": [
+    {
+      "id": "cover",
+      "role": "cover",
+      "path": "assets/cover.png",
+      "sha256": "ad3d590aedadf2193b92e55ddfb200c0a2623132d80b6ee264c1aba753968166",
+      "scope": "wechat",
+      "license": "self_created",
+      "license_basis": "由本项目 generate_assets.py 以标准库绘制的自制几何图形，可用于本公众号候选稿；无第三方照片、字体、产品截图或商标。此依据仅覆盖此文件内自制图形，不覆盖引用资料或第三方品牌。",
+      "source_url": null,
+      "owner": "公众号内容工作台项目",
+      "alt": "自制几何封面：从文本行到固定字段块",
+      "caption": "自制概念示意图，非 Ollama 产品截图，不表示产品背书。"
+    },
+    {
+      "id": "flow",
+      "role": "inline",
+      "path": "assets/flow.png",
+      "sha256": "547503d21d08010617aa0ee284a5e0ecfb4488b6875857a2422cf7eee6778e62",
+      "scope": "wechat",
+      "license": "self_created",
+      "license_basis": "由本项目 generate_assets.py 以标准库绘制的自制几何流程图，可用于本公众号候选稿；无第三方素材。授权依据仅覆盖本图自制图形，不代表对第三方资料取得图片许可。",
+      "source_url": null,
+      "owner": "公众号内容工作台项目",
+      "alt": "流程示意：原始文字、固定字段、独立校验",
+      "caption": "左至右：原始文字 → 字段约束 → 独立校验。自制流程示意，不是实测结果。"
+    }
+  ],
+  "body_format": "markdown",
+  "editorial_plan": {
+    "version": "evidence-outline-v1",
+    "target_reader": "准备把 AI 回答接到表格或业务流程，需要判断字段设计与验证边界的开发者和产品负责人。",
+    "reader_question": "把 AI 回答接进程序前，应该先约定哪些字段，又该怎样处理缺失值、错误结果和运行环境限制？",
+    "angle": "沿用既有 Ollama 结构化输出专题，从字段设计和失败退出解释接入边界；仅作 Markdown 导入演练，不宣布新发布，不声称模型实测。",
+    "outline": [
+      {
+        "heading": "让回答有固定形状",
+        "purpose": "解释先确定字段再接程序的读者任务；将官方接口事实与本文接入建议分开。",
+        "source_ids": [
+          "ollama-docs"
+        ]
+      },
+      {
+        "heading": "从最小字段表开始",
+        "purpose": "给出最小字段设计的建议，明确这不是官方最佳配置或实测结论。",
+        "source_ids": [
+          "ollama-docs"
+        ]
+      },
+      {
+        "heading": "JSON 与字段约束要分清",
+        "purpose": "依据 chat API 文档区分 JSON 格式与 schema 字段约束，并说明应用侧仍需校验。",
+        "source_ids": [
+          "ollama-chat-api"
+        ]
+      },
+      {
+        "heading": "缺失信息是一种有效结果",
+        "purpose": "把缺失值、补充资料与失败退出写清；安全边界属于本文建议，不冒称官方保证。",
+        "source_ids": [
+          "ollama-docs"
+        ]
+      },
+      {
+        "heading": "核对运行环境，再安排接入",
+        "purpose": "交代当前云端限制和旧公告的可见日期，不将既有能力当作今日新闻。",
+        "source_ids": [
+          "ollama-docs",
+          "ollama-blog"
+        ]
+      }
+    ],
+    "source_ids": [
+      "ollama-docs",
+      "ollama-chat-api",
+      "ollama-blog"
+    ],
+    "pending_items": [],
+    "ready_for_draft": true,
+    "stages": [
+      "material",
+      "target_reader",
+      "angle",
+      "outline",
+      "draft",
+      "editor_check"
+    ],
+    "limitations": [
+      "planning_is_not_fact_verification_or_human_approval",
+      "no_mandatory_persona_question_number_table_or_exclusivity_ratio"
+    ],
+    "plan_hash": "9eed2518e54803b67e49783e41726cb2d3e62e9459e431d1c28bf5a9669a81bb"
+  }
+}

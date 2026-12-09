@@ -1,0 +1,57 @@
+{
+  "date": "2026-10-22",
+  "python": "3.13.5",
+  "unit_asgi_tests": {
+    "passed": 37,
+    "failures": 0,
+    "errors": 0,
+    "resource_warnings": 0
+  },
+  "http_checks": {
+    "checks_passed": 12,
+    "checks": [
+      "anonymous denied",
+      "RSA authenticated page",
+      "protected assets",
+      "zero provider preview",
+      "encrypted credential save without provider call",
+      "actual adapter synthetic provider search",
+      "duplicate not billed again",
+      "cross-origin denied",
+      "new service instance recovers credential budget and result",
+      "restart replay is cached",
+      "status remains authenticated",
+      "no plaintext API token in database"
+    ],
+    "synthetic_provider_requests": 1,
+    "real_provider_requests": 0,
+    "real_cloudflare_login": false,
+    "note": "Real loopback HTTP; authentication keys and upstream responses are synthetic."
+  },
+  "syntax": "Python 3.11 grammar; node --check",
+  "browser_tests": {
+    "run": false,
+    "reason": "No installed browser executable"
+  },
+  "live_cloudflare_login": false,
+  "real_provider_requests": 0,
+  "production_deployment": false,
+  "original_full_suite_rerun": false,
+  "dependencies": {
+    "starlette": "0.50.0",
+    "uvicorn": "0.48.0",
+    "PyJWT": "2.13.0",
+    "cryptography": "46.0.4",
+    "httpx": "0.28.1"
+  },
+  "git_blob_shas": {
+    "wechat_studio/admin/__init__.py": "91889039168fb8fb0f5fb875f623d53489ae1a55",
+    "wechat_studio/admin/store.py": "fefdd88f7d28a66d8c4ba4643fd1d6d14237ee6a",
+    "wechat_studio/admin/page.py": "1e137d67b69643dd76c490c64c4fc7253673e0d6",
+    "wechat_studio/admin/__main__.py": "b522da19fe857b62e387870cceb67a97ff8cface",
+    "wechat_studio/admin/server.py": "11d01ae3606c1aaaf98a6f027e82d6ecd36c8d0c",
+    "wechat_studio/admin/auth.py": "10994004ee66f4a3464d3f6432e0ca3fe6e7377c",
+    "tests/test_admin.py": "4d1f97379d346a4c108726fb6c14e519e8054837",
+    "tools/check_admin_http.py": "27a208bbb03e73c94ad9cf69ef702dfb10cb641a"
+  }
+}

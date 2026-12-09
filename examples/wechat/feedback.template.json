@@ -1,0 +1,17 @@
+{
+  "id": "replace-with-observation-id",
+  "scope": "article",
+  "article_id": "replace-with-local-article-id",
+  "platform_article_id": null,
+  "simulation": true,
+  "observed_at": null,
+  "period_start": null,
+  "period_end": null,
+  "measurement_method": null,
+  "definitions": {},
+  "reads": null,
+  "shares": null,
+  "article_follows_attributed": null,
+  "account_follows_delta": null,
+  "attribution_basis": null
+}

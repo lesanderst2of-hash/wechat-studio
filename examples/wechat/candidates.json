@@ -1,0 +1,10 @@
+[
+  {
+    "url": "https://docs.ollama.com/capabilities/structured-outputs",
+    "title": "用结构化输出约定字段，再核对事实",
+    "summary": "官方文档解读选题；此候选记录仅供发现线索，成稿使用 article.json 中独立保存的原始资料核对记录。",
+    "published_at": null,
+    "publisher": "Ollama",
+    "category": "ai_tools"
+  }
+]

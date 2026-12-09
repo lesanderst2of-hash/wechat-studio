@@ -1,0 +1,42 @@
+{
+  "mode": "fixture",
+  "provider": "tikhub",
+  "keyword": "人工智能",
+  "items": [
+    {
+      "key": "zhihu-ai-summary",
+      "source": "zhihu",
+      "provider": "tikhub",
+      "source_id": "620000001",
+      "title": "人工智能摘要怎么读",
+      "url": "https://www.zhihu.com/question/620000001",
+      "author": "热榜记录",
+      "excerpt": "知乎热榜上的这条讨论只记录了读者正在比较人工智能摘要和原文的差别。摘要能提示话题已经出现，但不会保留完整论证、发布时间的上下文，也不能说明某个工具已经可用。把热榜标题直接写成公众号结论，会把平台摘录误当成经过核对的事实。",
+      "published_at_raw": null,
+      "fetched_at": "2026-10-26T10:00:00+08:00",
+      "rights_status": "unknown",
+      "verified": false,
+      "primary": false,
+      "review_status": "pending",
+      "untrusted_source_content": true
+    },
+    {
+      "key": "wechat-too-short",
+      "source": "wechat",
+      "provider": "tikhub",
+      "source_id": "short-lead",
+      "title": "太短的热点",
+      "url": "https://mp.weixin.qq.com/s/short-lead",
+      "author": "热榜记录",
+      "excerpt": "太短",
+      "published_at_raw": null,
+      "fetched_at": "2026-10-26T10:00:00+08:00",
+      "rights_status": "unknown",
+      "verified": false,
+      "primary": false,
+      "review_status": "pending",
+      "untrusted_source_content": true
+    }
+  ],
+  "results": []
+}

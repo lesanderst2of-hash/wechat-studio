@@ -1,0 +1,26 @@
+[Unit]
+Description=微信公众号素材控制台（仅本机回环）
+Documentation=file:/opt/wechat-studio/DEPLOY.md
+After=network.target
+
+[Service]
+Type=simple
+User=wechat-studio
+Group=wechat-studio
+WorkingDirectory=/opt/wechat-studio
+Environment=WECHAT_STUDIO_DATA=/var/lib/wechat-studio
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m wechat_studio.control --port 8787
+Restart=always
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+# ControlServer 在代码里固定绑定 127.0.0.1，这里不能加监听地址。
+# 不要在这个单元里加入 --allow-live、--live、凭据文件或 journal。
+# 真实检索和真实草稿仍须各自单独打开，不能靠常驻进程合并放行。
+
+[Install]
+WantedBy=multi-user.target

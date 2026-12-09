@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+  <title>本地模拟 RSS；不是 Ollama 的真实订阅端点</title>
+  <link>https://ollama.com/</link>
+  <description>合成采集载体，时间仅用于可重复测试。</description>
+  <item>
+    <title>离线演练：Ollama 结构化输出文档</title>
+    <link>https://docs.ollama.com/capabilities/structured-outputs</link>
+    <pubDate>Mon, 19 Oct 2026 00:00:00 GMT</pubDate>
+    <description><![CDATA[<p>文档描述了以 JSON schema 约束输出格式的接口。RSS 摘要不能代替原文核验。</p>]]></description>
+  </item>
+</channel></rss>

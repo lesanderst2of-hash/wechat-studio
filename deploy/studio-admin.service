@@ -1,0 +1,26 @@
+[Unit]
+Description=Private WeChat Studio Admin (Cloudflare Access required)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wechat-studio
+Group=wechat-studio
+WorkingDirectory=/opt/wechat-content-studio
+EnvironmentFile=/etc/wechat-studio/admin.env
+ExecStart=/opt/wechat-content-studio/.venv/bin/python -m wechat_studio.admin serve --port 8788
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/wechat-studio
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

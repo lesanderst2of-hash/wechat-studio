@@ -1,0 +1,197 @@
+{
+  "checked_at": "2026-10-19T13:10:38.935226+00:00",
+  "backend": "setuptools",
+  "backend_version": "80.9.0",
+  "wheel_sha256": "d6a19a6c45c1b20d2ccd15b3b392ea9221173043ce940a67f203fba8565b6ec4",
+  "new_wechat_modules_packaged": true,
+  "upstream_full_mit_and_notice_packaged": true,
+  "installed_from_local_wheel": true,
+  "arbitrary_working_directory": true,
+  "freshness_clock": "real_current_time",
+  "source_dates_rewritten": false,
+  "actual_wechat_api_calls": 0,
+  "actual_paid_model_calls": 0,
+  "production_deployments": 0,
+  "results": {
+    "wechat_journal": {
+      "exit_code": 0,
+      "ready": null,
+      "state": null,
+      "blockers": null,
+      "history_valid": true,
+      "pending_operation_count": 0,
+      "network_calls": 0,
+      "state_mutations": 0,
+      "credentials_read": false,
+      "remote_state_verified": false,
+      "safe_for_new_writes": false
+    },
+    "wechat_plan_default": {
+      "exit_code": 3,
+      "ready": null,
+      "state": null,
+      "blockers": [
+        "account_identity_confirmation",
+        "account_permissions_confirmed",
+        "api_contract_confirmed",
+        "network_access_confirmed",
+        "credential_access_confirmed",
+        "permission_stable_token",
+        "permission_cover_upload",
+        "permission_inline_upload",
+        "permission_draft_create",
+        "permission_draft_update",
+        "permission_draft_read",
+        "permission_draft_list",
+        "secure_credential_provider_and_network_gates_not_connected_to_cli",
+        "current_official_contract_and_account_acceptance_not_verified"
+      ],
+      "network_calls": 0,
+      "state_mutations": 0,
+      "credentials_read": false,
+      "ready_for_real_drafts": false,
+      "configuration_complete": false
+    },
+    "wechat_plan_complete": {
+      "exit_code": 3,
+      "ready": null,
+      "state": null,
+      "blockers": [
+        "secure_credential_provider_and_network_gates_not_connected_to_cli",
+        "current_official_contract_and_account_acceptance_not_verified"
+      ],
+      "network_calls": 0,
+      "state_mutations": 0,
+      "credentials_read": false,
+      "ready_for_real_drafts": false,
+      "configuration_complete": true
+    },
+    "doctor_local": {
+      "exit_code": 0,
+      "ready": true,
+      "state": null,
+      "blockers": []
+    },
+    "pipeline_demo": {
+      "exit_code": 0,
+      "ready": null,
+      "state": "awaiting_approval",
+      "blockers": null,
+      "body_chars": 1174,
+      "writer_simulation": true,
+      "reviewer_simulation": true,
+      "approval": null,
+      "actual_paid_usd": 0,
+      "actual_wechat_uploads": 0
+    },
+    "editorial_plan": {
+      "exit_code": 0,
+      "ready": null,
+      "state": null,
+      "blockers": null,
+      "ready_for_draft": true,
+      "source_ids": [
+        "ollama-docs",
+        "ollama-chat-api",
+        "ollama-blog"
+      ]
+    },
+    "general_compose": {
+      "exit_code": 0,
+      "ready": null,
+      "state": "awaiting_approval",
+      "blockers": null,
+      "body_chars": 1174,
+      "writer_simulation": true,
+      "reviewer_simulation": true,
+      "approval": null,
+      "actual_paid_usd": 0,
+      "actual_wechat_uploads": 0
+    },
+    "model_plan": {
+      "exit_code": 0,
+      "ready": null,
+      "state": null,
+      "blockers": [
+        "paid_calls_not_authorized",
+        "provider_models_and_protocol_confirmation",
+        "source_data_transfer_authorization",
+        "credential_provider_confirmation",
+        "provider_price_and_all_fee_components_confirmation",
+        "live_budget_reservation_settlement_and_unknown_result_recovery_not_enabled"
+      ],
+      "network_calls": 0,
+      "state_mutations": 0,
+      "credentials_read": false,
+      "ready_for_paid_calls": false
+    },
+    "markdown_import": {
+      "exit_code": 0,
+      "ready": null,
+      "state": "awaiting_approval",
+      "blockers": null,
+      "body_chars": 1232,
+      "approval": null
+    },
+    "markdown_dry_run": {
+      "exit_code": 0,
+      "ready": null,
+      "state": "awaiting_approval",
+      "blockers": null,
+      "delivery_writes": 0,
+      "network_calls": 0,
+      "paid_calls": 0,
+      "human_approval_required": true
+    },
+    "hot_signals": {
+      "exit_code": 0,
+      "ready": null,
+      "state": null,
+      "blockers": null,
+      "signals": 106,
+      "snapshot_sha256": "44356e46e2e60407880351a37cd3c05c089dc1a37332dc092ad6eb816ab30166",
+      "verified": false,
+      "database_mutations": 0,
+      "network_calls": 0,
+      "paid_calls": 0
+    },
+    "status": {
+      "exit_code": 0,
+      "ready": null,
+      "state": null,
+      "blockers": null
+    },
+    "doctor_wechat": {
+      "exit_code": 3,
+      "ready": false,
+      "state": null,
+      "blockers": [
+        "live_wechat_adapter",
+        "wechat_api_contract",
+        "account_permissions",
+        "credential_management",
+        "real_reconciliation",
+        "wechat_media_and_layout",
+        "editorial_platform_policy"
+      ]
+    },
+    "doctor_automated": {
+      "exit_code": 3,
+      "ready": false,
+      "state": null,
+      "blockers": [
+        "live_wechat_adapter",
+        "wechat_api_contract",
+        "account_permissions",
+        "credential_management",
+        "real_reconciliation",
+        "wechat_media_and_layout",
+        "editorial_platform_policy",
+        "automatic_composition",
+        "source_runtime_policy",
+        "scheduled_worker",
+        "live_analytics"
+      ]
+    }
+  }
+}

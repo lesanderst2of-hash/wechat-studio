@@ -1,0 +1,185 @@
+{
+  "checked_at": "2026-10-19T06:21:49.352659+00:00",
+  "execution": "source_cli_real_current_clock",
+  "simulation": true,
+  "network_calls": 0,
+  "actual_paid_model_calls": 0,
+  "actual_wechat_uploads": 0,
+  "production_deployments": 0,
+  "approval": null,
+  "state": "awaiting_approval",
+  "generation_state": "prepared",
+  "article_id": "wx-a317af7dcc106f0607bdc349",
+  "collection": {
+    "simulation": true,
+    "imported": 1,
+    "duplicates": 2,
+    "rejected_items": 0,
+    "sources": [
+      {
+        "id": "ollama-rss-fixture",
+        "status": "collected",
+        "imported": 1,
+        "duplicates": 0,
+        "rejected_items": 0,
+        "truncated_items": 0,
+        "provenance": [
+          {
+            "url": "https://docs.ollama.com/capabilities/structured-outputs",
+            "source_id": "ollama-rss-fixture",
+            "feed_url": "https://ollama.com/fixtures/news.rss",
+            "origin_id": "ollama",
+            "original_group": "ollama-structured-outputs-doc",
+            "primary": true,
+            "published_at": "2026-10-19T00:00:00+00:00",
+            "retrieved_at": "2026-10-19T06:21:49.236178+00:00",
+            "verified": false,
+            "document_sha256": "7f559ff278ff6eacb44933be5b61bc8839d697ad1a2fe47c75d43b6b2417d62b"
+          }
+        ]
+      },
+      {
+        "id": "ollama-atom-fixture",
+        "status": "collected",
+        "imported": 0,
+        "duplicates": 1,
+        "rejected_items": 0,
+        "truncated_items": 0,
+        "provenance": [
+          {
+            "url": "https://docs.ollama.com/capabilities/structured-outputs",
+            "source_id": "ollama-atom-fixture",
+            "feed_url": "https://docs.ollama.com/fixtures/updates.atom",
+            "origin_id": "ollama",
+            "original_group": "ollama-structured-outputs-doc",
+            "primary": true,
+            "published_at": "2026-10-19T00:00:00+00:00",
+            "retrieved_at": "2026-10-19T06:21:49.236178+00:00",
+            "verified": false,
+            "document_sha256": "a0c3137a553b726e22f725ef0ba63e06a27652bb1bcdda194c50952b01337f5d"
+          }
+        ]
+      },
+      {
+        "id": "ollama-json-fixture",
+        "status": "collected",
+        "imported": 0,
+        "duplicates": 1,
+        "rejected_items": 0,
+        "truncated_items": 0,
+        "provenance": [
+          {
+            "url": "https://docs.ollama.com/capabilities/structured-outputs",
+            "source_id": "ollama-json-fixture",
+            "feed_url": "https://ollama.com/fixtures/news.json",
+            "origin_id": "ollama",
+            "original_group": "ollama-structured-outputs-doc",
+            "primary": true,
+            "published_at": "2026-10-19T00:00:00+00:00",
+            "retrieved_at": "2026-10-19T06:21:49.236178+00:00",
+            "verified": false,
+            "document_sha256": "f81445e92d7f57a4f28836add897065f610d1a07e43f9ba2e90a1e7833d5a3a2"
+          }
+        ]
+      }
+    ],
+    "consumption_state_shared": false,
+    "network_calls": 0
+  },
+  "retrieved_document": {
+    "url": "https://docs.ollama.com/capabilities/structured-outputs",
+    "verified": false,
+    "document_sha256": "70f5a3812862db699157b1a06c3ad16897a4fdbee6c8ca728f4ee21766992cae",
+    "retrieved_at": "2026-10-19T06:21:49.239987+00:00",
+    "origin_id": "ollama"
+  },
+  "evidence_basis": "previously_recorded_official_document_review_fixture_not_auto_verified_retrieval",
+  "body_chars": 1174,
+  "writer_receipt": {
+    "actual_cost_usd": 0,
+    "estimated_cost_usd": 0.02,
+    "model": "recorded_writer_v1",
+    "network_calls": 0,
+    "paid_calls": 0,
+    "prompt_hash": "70c11f81cc2de408ee8042a858612684114d5f83410b9dae14dad669e5dd1745",
+    "provider": "local_recorded_fixture",
+    "request_id": "writer_17fc430f42891fd1fa96251a",
+    "response_hash": "082e483ceb6a341bddb896630b9667d159dc88b675cbe7b33306b3cb413fde9e",
+    "role": "writer",
+    "simulation": true,
+    "stage": "writer",
+    "usage": {
+      "basis": "bytes_divided_by_4_not_billed_usage",
+      "input_tokens_estimate": 1527,
+      "output_tokens_estimate": 1169
+    }
+  },
+  "independent_review": {
+    "article_hash": "a54cc827f42904a0340df89468873c1dfaa2f75011a9fa673f39a69406398ca9",
+    "blockers": [],
+    "checks": {
+      "ai_label": true,
+      "attribution": true,
+      "facts": true,
+      "image_rights": true,
+      "no_fabricated_experience": true,
+      "original_composition": true,
+      "originality_declaration": true,
+      "timeliness": true,
+      "title_matches": true
+    },
+    "claim_checks": [
+      {
+        "index": 0,
+        "supported": true
+      },
+      {
+        "index": 1,
+        "supported": true
+      },
+      {
+        "index": 2,
+        "supported": true
+      },
+      {
+        "index": 3,
+        "supported": true
+      }
+    ],
+    "human_review_required": true,
+    "issues": [],
+    "limitations": [
+      "recorded_response_not_independent_fact_verification",
+      "local_rules_and_full_human_review_still_required",
+      "similarity_is_not_compliance_proof"
+    ],
+    "passed": true,
+    "receipt": {
+      "actual_cost_usd": 0,
+      "estimated_cost_usd": 0.01,
+      "model": "recorded_reviewer_v1",
+      "network_calls": 0,
+      "paid_calls": 0,
+      "prompt_hash": "3f4e1e91e94aadb53f744f8cc4e320408bbc871d3c10dced0a61b5631b0bc09c",
+      "provider": "local_recorded_fixture",
+      "request_id": "reviewer_c6d27239d7adc4f33d3acd9b",
+      "response_hash": "9368ebb4e5a74d59f8e75cb18883ccffe9b1bdd9317d2992e36284fc4c8350ed",
+      "role": "independent_reviewer",
+      "simulation": true,
+      "stage": "reviewer",
+      "usage": {
+        "basis": "bytes_divided_by_4_not_billed_usage",
+        "input_tokens_estimate": 2650,
+        "output_tokens_estimate": 141
+      }
+    },
+    "reviewed_at": "2026-10-19T06:21:49.250448+00:00",
+    "simulation": true,
+    "verdict": "pass"
+  },
+  "preview_html": "reports/final-pipeline/previews/wx-a317af7dcc106f0607bdc349/preview.html",
+  "upload_enabled": false,
+  "schedule_enabled": false,
+  "actual_paid_usd": 0.0,
+  "simulated_reserved_usd": 0.045
+}

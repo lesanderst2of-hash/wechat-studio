@@ -1,0 +1,9 @@
+{
+  "endpoint": "https://models.example.com/v1/chat/completions",
+  "provider": "offline_contract",
+  "writer_model": "mock-writer",
+  "reviewer_model": "mock-reviewer",
+  "response_format": "json_schema",
+  "max_completion_tokens": 4096,
+  "token_field": "max_completion_tokens"
+}

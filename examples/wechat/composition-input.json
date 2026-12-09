@@ -1,0 +1,85 @@
+{
+  "topic": {
+    "topic_id": "ollama-structured-outputs-guide",
+    "title": "Ollama 结构化输出：固定字段与事实核对",
+    "category": "ai_tools",
+    "brief": "根据 Ollama 官方结构化输出文档和 chat API，说明字段约定、缺失信息、事实核对与当前云端限制；这是既有能力实践解读，不包装成新发布，不编亲测和效果数据。",
+    "url": "https://docs.ollama.com/capabilities/structured-outputs",
+    "must_cover": [
+      "Ollama",
+      "结构化输出",
+      "JSON schema",
+      "事实核对"
+    ]
+  },
+  "evidence": [
+    {
+      "id": "ollama-docs",
+      "title": "Structured Outputs",
+      "url": "https://docs.ollama.com/capabilities/structured-outputs",
+      "publisher": "Ollama",
+      "published_at": null,
+      "retrieved_at": "2026-10-19T03:09:00+00:00",
+      "origin_id": "ollama",
+      "primary": true,
+      "excerpt": "短原文：Provide a JSON schema；does not support structured outputs。核对笔记（自行概括）：页面演示将 JSON schema 放入 format；页面顶部说明其云服务当前不支持结构化输出。官方文档未显示本页发布日期。",
+      "kind": "primary_document",
+      "verified": true
+    },
+    {
+      "id": "ollama-chat-api",
+      "title": "Generate a chat message",
+      "url": "https://docs.ollama.com/api/chat",
+      "publisher": "Ollama",
+      "published_at": null,
+      "retrieved_at": "2026-10-19T03:09:00+00:00",
+      "origin_id": "ollama",
+      "primary": true,
+      "excerpt": "短原文：Can be `json` or a JSON schema。核对笔记（自行概括）：chat 接口的请求体中，format 的说明列出上述两种取值方式。官方文档未显示本页发布日期。",
+      "kind": "primary_document",
+      "verified": true
+    },
+    {
+      "id": "ollama-blog",
+      "title": "Structured outputs",
+      "url": "https://ollama.com/blog/structured-outputs",
+      "publisher": "Ollama",
+      "published_at": null,
+      "published_date": "2024-12-06（页面仅标日期，未给时区与时分）",
+      "retrieved_at": "2026-10-19T03:09:00+00:00",
+      "origin_id": "ollama",
+      "primary": true,
+      "excerpt": "短原文：December 6, 2024。核对笔记（自行概括）：这是官方结构化输出介绍页的可见日期。页面介绍该能力及使用方式；本文不把该日期当作完整时间戳，也不将公告当作当日新闻。",
+      "kind": "primary_document",
+      "verified": true
+    }
+  ],
+  "assets": [
+    {
+      "id": "cover",
+      "role": "cover",
+      "path": "assets/cover.png",
+      "sha256": "ad3d590aedadf2193b92e55ddfb200c0a2623132d80b6ee264c1aba753968166",
+      "scope": "wechat",
+      "license": "self_created",
+      "license_basis": "由本项目 generate_assets.py 以标准库绘制的自制几何图形，可用于本公众号候选稿；无第三方照片、字体、产品截图或商标。此依据仅覆盖此文件内自制图形，不覆盖引用资料或第三方品牌。",
+      "source_url": null,
+      "owner": "公众号内容工作台项目",
+      "alt": "自制几何封面：从文本行到固定字段块",
+      "caption": "自制概念示意图，非 Ollama 产品截图，不表示产品背书。"
+    },
+    {
+      "id": "flow",
+      "role": "inline",
+      "path": "assets/flow.png",
+      "sha256": "547503d21d08010617aa0ee284a5e0ecfb4488b6875857a2422cf7eee6778e62",
+      "scope": "wechat",
+      "license": "self_created",
+      "license_basis": "由本项目 generate_assets.py 以标准库绘制的自制几何流程图，可用于本公众号候选稿；无第三方素材。授权依据仅覆盖本图自制图形，不代表对第三方资料取得图片许可。",
+      "source_url": null,
+      "owner": "公众号内容工作台项目",
+      "alt": "流程示意：原始文字、固定字段、独立校验",
+      "caption": "左至右：原始文字 → 字段约束 → 独立校验。自制流程示意，不是实测结果。"
+    }
+  ]
+}

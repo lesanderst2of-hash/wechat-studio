@@ -1,0 +1,17 @@
+# LOCALLY-MANAGED tunnel template. Replace all placeholder values.
+# Create the Access self-hosted application and exact-email policy BEFORE routing DNS.
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: /etc/cloudflared/REPLACE_WITH_TUNNEL_UUID.json
+
+ingress:
+  - hostname: studio.your-domain.example
+    service: http://127.0.0.1:8788
+    originRequest:
+      httpHostHeader: studio.your-domain.example
+      # Place Access settings ON THIS INGRESS RULE, not only at the root.
+      access:
+        required: true
+        teamName: replace-with-your-team-name
+        audTag:
+          - REPLACE_WITH_64_CHARACTER_APPLICATION_AUD
+  - service: http_status:404

@@ -1,0 +1,43 @@
+{
+  "checked_at": "2026-10-19T03:15:53.141918+00:00",
+  "python": "3.14.2",
+  "wechat": {
+    "tests_run": 56,
+    "passed": 56,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "mock_only": true,
+    "lint": "passed",
+    "resource_warnings": "none"
+  },
+  "x": {
+    "baseline": "62c40294383a6e96e65987e5584a765e1c1f1c9b",
+    "final_summary": [
+      "----------------------------------------------------------------------",
+      "Ran 1588 tests in 42.339s",
+      "",
+      "OK (skipped=9)"
+    ],
+    "initial_environment_failures_not_counted_as_pass": true,
+    "production_calls": 0,
+    "tests_run": 1588,
+    "passed": 1579,
+    "skipped": 9,
+    "failures": 0,
+    "errors": 0
+  },
+  "preview": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "document_width": 390,
+    "image_count": 2,
+    "images_loaded": true,
+    "wechat_device_verified": false
+  },
+  "actual_paid_usd": 0,
+  "actual_wechat_drafts": 0,
+  "production_deployments": 0
+}

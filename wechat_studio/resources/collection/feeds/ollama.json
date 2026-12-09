@@ -1,0 +1,17 @@
+{
+  "fixture_note": "模拟 JSON 聚合接口。上游链接和来源组仅用于演练归属，不是新发布消息。",
+  "data": {
+    "items": [
+      {
+        "link": "https://ollama.com/fixtures/reprint/structured-outputs",
+        "headline": "离线演练：保留上游原始出处",
+        "summary": "聚合器的转述仍然指向同一份 Ollama 文档。",
+        "published_at": "2026-10-19T00:00:00Z",
+        "original": {
+          "url": "https://docs.ollama.com/capabilities/structured-outputs",
+          "group": "ollama-structured-outputs-doc"
+        }
+      }
+    ]
+  }
+}

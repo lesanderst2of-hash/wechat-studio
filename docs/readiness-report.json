@@ -1,0 +1,613 @@
+{
+  "local": {
+    "checked_at": "2026-10-19T13:11:11.940921+00:00",
+    "target": "local",
+    "ready": true,
+    "local_ready": true,
+    "wechat_draft_ready": false,
+    "automation_ready": false,
+    "public_publish_and_mass_send": "not_implemented_not_in_scope",
+    "blockers": [],
+    "checks": [
+      {
+        "code": "config",
+        "status": "pass",
+        "scope": "local",
+        "detail": "配置有效；当前仅支持模拟运行。"
+      },
+      {
+        "code": "python",
+        "status": "pass",
+        "scope": "local",
+        "detail": "3.14.2"
+      },
+      {
+        "code": "process_locks",
+        "status": "pass",
+        "scope": "local",
+        "detail": "当前进程锁要求 macOS/Linux 的 fcntl。"
+      },
+      {
+        "code": "sqlite_runtime",
+        "status": "pass",
+        "scope": "local",
+        "detail": "3.50.4"
+      },
+      {
+        "code": "packaged_demo",
+        "status": "pass",
+        "scope": "local",
+        "detail": "安装包内的示例稿必须可读取，不依赖开发机仓库路径。"
+      },
+      {
+        "code": "packaged_collection",
+        "status": "pass",
+        "scope": "local",
+        "detail": "安装包须包含采集配置、清单及其引用的所有录制源响应。"
+      },
+      {
+        "code": "packaged_composition",
+        "status": "pass",
+        "scope": "local",
+        "detail": "安装包须包含选题、证据绑定、writer及独立reviewer录制响应。"
+      },
+      {
+        "code": "packaged_upstream_license",
+        "status": "pass",
+        "scope": "local",
+        "detail": "安装包须保留固定上游版权、完整MIT许可证及本地复用声明。"
+      },
+      {
+        "code": "local_composition",
+        "status": "pass",
+        "scope": "local",
+        "detail": "已实现任意选题的结构化写作及独立审核接入；默认本地响应文件模拟，不调用真实模型。"
+      },
+      {
+        "code": "state_location",
+        "status": "pass",
+        "scope": "local",
+        "detail": "检查路径、链接和可写性；不会创建目录、改权限或打开写连接。"
+      },
+      {
+        "code": "state_schema",
+        "status": "pass",
+        "scope": "local",
+        "detail": "现有独立状态库版本受支持；仅做只读查询。"
+      },
+      {
+        "code": "pending_recovery",
+        "status": "pass",
+        "scope": "local",
+        "detail": "需恢复或对账的本地任务：0。",
+        "action": "prepare 可恢复中断；上传不明必须先核对操作回执。"
+      },
+      {
+        "code": "draft_backend_binding",
+        "status": "pass",
+        "scope": "local",
+        "detail": "配置后端与状态库已有绑定一致，或尚未建立上传绑定。",
+        "action": "保留原状态与历史，使用原后端核对；不同后端使用独立的新状态路径。"
+      },
+      {
+        "code": "source_access",
+        "status": "warning",
+        "scope": "local",
+        "detail": "公开来源网络开关关闭或白名单为空；继续使用离线响应，不自动读取网络。"
+      },
+      {
+        "code": "public_source_transport",
+        "status": "pass",
+        "scope": "local",
+        "detail": "已实现DNS固定公网IP与TLS验证的公共HTTPS读取层；构造不联网，成功读取仍未核实。"
+      },
+      {
+        "code": "source_freshness",
+        "status": "warning",
+        "scope": "local",
+        "detail": "每篇资料时效与授权在成稿、批准和上传前单独核查。"
+      },
+      {
+        "code": "offline_wechat_recovery",
+        "status": "pass",
+        "scope": "local",
+        "detail": "已有接口journal只读诊断、更新重试基线与目标未决保护；只核对本地历史，不证明远端状态或允许重传。"
+      },
+      {
+        "code": "live_wechat_adapter",
+        "status": "blocked",
+        "scope": "wechat-draft",
+        "detail": "统一适配器已实现默认关闭的HTTPS连接层；CLI仍只允许模拟，真实账号未接入验收。",
+        "action": "先确认账号能力、现行官方契约和授权，再连接安全凭据及经审核稿件的真实受控流程。"
+      },
+      {
+        "code": "wechat_api_contract",
+        "status": "unknown",
+        "scope": "wechat-draft",
+        "detail": "API路径、字段、素材限制和令牌约定尚未对照可访问的现行微信官方文档验证。",
+        "action": "接入前逐项核实当前官方接口契约及账号实际权限，模拟成功不构成验证。"
+      },
+      {
+        "code": "account_permissions",
+        "status": "unknown",
+        "scope": "wechat-draft",
+        "detail": "未读取公众号后台，主体、认证及实际接口权限未确认。",
+        "action": "由持有人确认素材、草稿和分析权限；不能仅按个人/企业类型推断。"
+      },
+      {
+        "code": "credential_management",
+        "status": "blocked",
+        "scope": "wechat-draft",
+        "detail": "已实现内存令牌缓存、过期刷新、并发保护与失败冷却；实际安全凭据渠道、共享刷新和出口白名单尚未确认。",
+        "action": "凭据仅显式安全注入，默认不读；确认保管、共享使用与撤销方式，勿把密钥放进聊天或仓库。"
+      },
+      {
+        "code": "real_reconciliation",
+        "status": "blocked",
+        "scope": "wechat-draft",
+        "detail": "已实现回执ID优先查询、无ID候选人工确认及持久尝试/查询上限；真实平台行为尚未验证。",
+        "action": "受控实号验证一致性、字段、分页与回读；唯一新候选也不能自动认领，结果不明不重传。"
+      },
+      {
+        "code": "wechat_media_and_layout",
+        "status": "blocked",
+        "scope": "wechat-draft",
+        "detail": "本地data图片及模拟素材地址（含API模拟的HTTP形状地址）未经过真实微信上传。",
+        "action": "确认接口限制及授权、替换官方素材地址并验证草稿与手机客户端。"
+      },
+      {
+        "code": "editorial_platform_policy",
+        "status": "unknown",
+        "scope": "wechat-draft",
+        "detail": "AI 标识、原创声明适用条件及审核责任人未完成账号侧确认。",
+        "action": "按接入时实际平台要求确认；维持人工审核，不自动冒用原创。"
+      },
+      {
+        "code": "automatic_composition",
+        "status": "blocked",
+        "scope": "automated",
+        "detail": "已实现通用模型请求及受控HTTPS传输层，但业务管线仅接纳模拟响应，真实价格预留与账单结算尚未启用。",
+        "action": "按集中清单确认来源外发、供应商、角色模型及完整费项；补齐真实费用与恢复闭环后再放行。"
+      },
+      {
+        "code": "source_runtime_policy",
+        "status": "unknown",
+        "scope": "automated",
+        "detail": "来源范围、访问条款、速率和持续采集授权尚未确认；没有生产轮询与每站点持久速率控制。",
+        "action": "逐来源确认权限和频率要求；需要额外控制时先实现并测试，不能以单次读取替代持续授权。"
+      },
+      {
+        "code": "scheduled_worker",
+        "status": "blocked",
+        "scope": "automated",
+        "detail": "定时运行按要求关闭，且没有生产 worker/调度部署。",
+        "action": "仅在完整流程验收并获授权后配置独立任务、日志、备份与告警。"
+      },
+      {
+        "code": "live_analytics",
+        "status": "unknown",
+        "scope": "automated",
+        "detail": "指标目前仅支持人工导入，没有真实账号数据链路。",
+        "action": "确认可用字段、文章身份、统计口径、时间窗口和可验证归因。"
+      }
+    ],
+    "inspection_only": true,
+    "network_calls": 0,
+    "credentials_read": false,
+    "state_mutations": 0
+  },
+  "wechat-draft": {
+    "checked_at": "2026-10-19T13:11:11.942592+00:00",
+    "target": "wechat-draft",
+    "ready": false,
+    "local_ready": true,
+    "wechat_draft_ready": false,
+    "automation_ready": false,
+    "public_publish_and_mass_send": "not_implemented_not_in_scope",
+    "blockers": [
+      "live_wechat_adapter",
+      "wechat_api_contract",
+      "account_permissions",
+      "credential_management",
+      "real_reconciliation",
+      "wechat_media_and_layout",
+      "editorial_platform_policy"
+    ],
+    "checks": [
+      {
+        "code": "config",
+        "status": "pass",
+        "scope": "local",
+        "detail": "配置有效；当前仅支持模拟运行。"
+      },
+      {
+        "code": "python",
+        "status": "pass",
+        "scope": "local",
+        "detail": "3.14.2"
+      },
+      {
+        "code": "process_locks",
+        "status": "pass",
+        "scope": "local",
+        "detail": "当前进程锁要求 macOS/Linux 的 fcntl。"
+      },
+      {
+        "code": "sqlite_runtime",
+        "status": "pass",
+        "scope": "local",
+        "detail": "3.50.4"
+      },
+      {
+        "code": "packaged_demo",
+        "status": "pass",
+        "scope": "local",
+        "detail": "安装包内的示例稿必须可读取，不依赖开发机仓库路径。"
+      },
+      {
+        "code": "packaged_collection",
+        "status": "pass",
+        "scope": "local",
+        "detail": "安装包须包含采集配置、清单及其引用的所有录制源响应。"
+      },
+      {
+        "code": "packaged_composition",
+        "status": "pass",
+        "scope": "local",
+        "detail": "安装包须包含选题、证据绑定、writer及独立reviewer录制响应。"
+      },
+      {
+        "code": "packaged_upstream_license",
+        "status": "pass",
+        "scope": "local",
+        "detail": "安装包须保留固定上游版权、完整MIT许可证及本地复用声明。"
+      },
+      {
+        "code": "local_composition",
+        "status": "pass",
+        "scope": "local",
+        "detail": "已实现任意选题的结构化写作及独立审核接入；默认本地响应文件模拟，不调用真实模型。"
+      },
+      {
+        "code": "state_location",
+        "status": "pass",
+        "scope": "local",
+        "detail": "检查路径、链接和可写性；不会创建目录、改权限或打开写连接。"
+      },
+      {
+        "code": "state_schema",
+        "status": "pass",
+        "scope": "local",
+        "detail": "现有独立状态库版本受支持；仅做只读查询。"
+      },
+      {
+        "code": "pending_recovery",
+        "status": "pass",
+        "scope": "local",
+        "detail": "需恢复或对账的本地任务：0。",
+        "action": "prepare 可恢复中断；上传不明必须先核对操作回执。"
+      },
+      {
+        "code": "draft_backend_binding",
+        "status": "pass",
+        "scope": "local",
+        "detail": "配置后端与状态库已有绑定一致，或尚未建立上传绑定。",
+        "action": "保留原状态与历史，使用原后端核对；不同后端使用独立的新状态路径。"
+      },
+      {
+        "code": "source_access",
+        "status": "warning",
+        "scope": "local",
+        "detail": "公开来源网络开关关闭或白名单为空；继续使用离线响应，不自动读取网络。"
+      },
+      {
+        "code": "public_source_transport",
+        "status": "pass",
+        "scope": "local",
+        "detail": "已实现DNS固定公网IP与TLS验证的公共HTTPS读取层；构造不联网，成功读取仍未核实。"
+      },
+      {
+        "code": "source_freshness",
+        "status": "warning",
+        "scope": "local",
+        "detail": "每篇资料时效与授权在成稿、批准和上传前单独核查。"
+      },
+      {
+        "code": "offline_wechat_recovery",
+        "status": "pass",
+        "scope": "local",
+        "detail": "已有接口journal只读诊断、更新重试基线与目标未决保护；只核对本地历史，不证明远端状态或允许重传。"
+      },
+      {
+        "code": "live_wechat_adapter",
+        "status": "blocked",
+        "scope": "wechat-draft",
+        "detail": "统一适配器已实现默认关闭的HTTPS连接层；CLI仍只允许模拟，真实账号未接入验收。",
+        "action": "先确认账号能力、现行官方契约和授权，再连接安全凭据及经审核稿件的真实受控流程。"
+      },
+      {
+        "code": "wechat_api_contract",
+        "status": "unknown",
+        "scope": "wechat-draft",
+        "detail": "API路径、字段、素材限制和令牌约定尚未对照可访问的现行微信官方文档验证。",
+        "action": "接入前逐项核实当前官方接口契约及账号实际权限，模拟成功不构成验证。"
+      },
+      {
+        "code": "account_permissions",
+        "status": "unknown",
+        "scope": "wechat-draft",
+        "detail": "未读取公众号后台，主体、认证及实际接口权限未确认。",
+        "action": "由持有人确认素材、草稿和分析权限；不能仅按个人/企业类型推断。"
+      },
+      {
+        "code": "credential_management",
+        "status": "blocked",
+        "scope": "wechat-draft",
+        "detail": "已实现内存令牌缓存、过期刷新、并发保护与失败冷却；实际安全凭据渠道、共享刷新和出口白名单尚未确认。",
+        "action": "凭据仅显式安全注入，默认不读；确认保管、共享使用与撤销方式，勿把密钥放进聊天或仓库。"
+      },
+      {
+        "code": "real_reconciliation",
+        "status": "blocked",
+        "scope": "wechat-draft",
+        "detail": "已实现回执ID优先查询、无ID候选人工确认及持久尝试/查询上限；真实平台行为尚未验证。",
+        "action": "受控实号验证一致性、字段、分页与回读；唯一新候选也不能自动认领，结果不明不重传。"
+      },
+      {
+        "code": "wechat_media_and_layout",
+        "status": "blocked",
+        "scope": "wechat-draft",
+        "detail": "本地data图片及模拟素材地址（含API模拟的HTTP形状地址）未经过真实微信上传。",
+        "action": "确认接口限制及授权、替换官方素材地址并验证草稿与手机客户端。"
+      },
+      {
+        "code": "editorial_platform_policy",
+        "status": "unknown",
+        "scope": "wechat-draft",
+        "detail": "AI 标识、原创声明适用条件及审核责任人未完成账号侧确认。",
+        "action": "按接入时实际平台要求确认；维持人工审核，不自动冒用原创。"
+      },
+      {
+        "code": "automatic_composition",
+        "status": "blocked",
+        "scope": "automated",
+        "detail": "已实现通用模型请求及受控HTTPS传输层，但业务管线仅接纳模拟响应，真实价格预留与账单结算尚未启用。",
+        "action": "按集中清单确认来源外发、供应商、角色模型及完整费项；补齐真实费用与恢复闭环后再放行。"
+      },
+      {
+        "code": "source_runtime_policy",
+        "status": "unknown",
+        "scope": "automated",
+        "detail": "来源范围、访问条款、速率和持续采集授权尚未确认；没有生产轮询与每站点持久速率控制。",
+        "action": "逐来源确认权限和频率要求；需要额外控制时先实现并测试，不能以单次读取替代持续授权。"
+      },
+      {
+        "code": "scheduled_worker",
+        "status": "blocked",
+        "scope": "automated",
+        "detail": "定时运行按要求关闭，且没有生产 worker/调度部署。",
+        "action": "仅在完整流程验收并获授权后配置独立任务、日志、备份与告警。"
+      },
+      {
+        "code": "live_analytics",
+        "status": "unknown",
+        "scope": "automated",
+        "detail": "指标目前仅支持人工导入，没有真实账号数据链路。",
+        "action": "确认可用字段、文章身份、统计口径、时间窗口和可验证归因。"
+      }
+    ],
+    "inspection_only": true,
+    "network_calls": 0,
+    "credentials_read": false,
+    "state_mutations": 0
+  },
+  "automated": {
+    "checked_at": "2026-10-19T13:11:11.943654+00:00",
+    "target": "automated",
+    "ready": false,
+    "local_ready": true,
+    "wechat_draft_ready": false,
+    "automation_ready": false,
+    "public_publish_and_mass_send": "not_implemented_not_in_scope",
+    "blockers": [
+      "live_wechat_adapter",
+      "wechat_api_contract",
+      "account_permissions",
+      "credential_management",
+      "real_reconciliation",
+      "wechat_media_and_layout",
+      "editorial_platform_policy",
+      "automatic_composition",
+      "source_runtime_policy",
+      "scheduled_worker",
+      "live_analytics"
+    ],
+    "checks": [
+      {
+        "code": "config",
+        "status": "pass",
+        "scope": "local",
+        "detail": "配置有效；当前仅支持模拟运行。"
+      },
+      {
+        "code": "python",
+        "status": "pass",
+        "scope": "local",
+        "detail": "3.14.2"
+      },
+      {
+        "code": "process_locks",
+        "status": "pass",
+        "scope": "local",
+        "detail": "当前进程锁要求 macOS/Linux 的 fcntl。"
+      },
+      {
+        "code": "sqlite_runtime",
+        "status": "pass",
+        "scope": "local",
+        "detail": "3.50.4"
+      },
+      {
+        "code": "packaged_demo",
+        "status": "pass",
+        "scope": "local",
+        "detail": "安装包内的示例稿必须可读取，不依赖开发机仓库路径。"
+      },
+      {
+        "code": "packaged_collection",
+        "status": "pass",
+        "scope": "local",
+        "detail": "安装包须包含采集配置、清单及其引用的所有录制源响应。"
+      },
+      {
+        "code": "packaged_composition",
+        "status": "pass",
+        "scope": "local",
+        "detail": "安装包须包含选题、证据绑定、writer及独立reviewer录制响应。"
+      },
+      {
+        "code": "packaged_upstream_license",
+        "status": "pass",
+        "scope": "local",
+        "detail": "安装包须保留固定上游版权、完整MIT许可证及本地复用声明。"
+      },
+      {
+        "code": "local_composition",
+        "status": "pass",
+        "scope": "local",
+        "detail": "已实现任意选题的结构化写作及独立审核接入；默认本地响应文件模拟，不调用真实模型。"
+      },
+      {
+        "code": "state_location",
+        "status": "pass",
+        "scope": "local",
+        "detail": "检查路径、链接和可写性；不会创建目录、改权限或打开写连接。"
+      },
+      {
+        "code": "state_schema",
+        "status": "pass",
+        "scope": "local",
+        "detail": "现有独立状态库版本受支持；仅做只读查询。"
+      },
+      {
+        "code": "pending_recovery",
+        "status": "pass",
+        "scope": "local",
+        "detail": "需恢复或对账的本地任务：0。",
+        "action": "prepare 可恢复中断；上传不明必须先核对操作回执。"
+      },
+      {
+        "code": "draft_backend_binding",
+        "status": "pass",
+        "scope": "local",
+        "detail": "配置后端与状态库已有绑定一致，或尚未建立上传绑定。",
+        "action": "保留原状态与历史，使用原后端核对；不同后端使用独立的新状态路径。"
+      },
+      {
+        "code": "source_access",
+        "status": "warning",
+        "scope": "local",
+        "detail": "公开来源网络开关关闭或白名单为空；继续使用离线响应，不自动读取网络。"
+      },
+      {
+        "code": "public_source_transport",
+        "status": "pass",
+        "scope": "local",
+        "detail": "已实现DNS固定公网IP与TLS验证的公共HTTPS读取层；构造不联网，成功读取仍未核实。"
+      },
+      {
+        "code": "source_freshness",
+        "status": "warning",
+        "scope": "local",
+        "detail": "每篇资料时效与授权在成稿、批准和上传前单独核查。"
+      },
+      {
+        "code": "offline_wechat_recovery",
+        "status": "pass",
+        "scope": "local",
+        "detail": "已有接口journal只读诊断、更新重试基线与目标未决保护；只核对本地历史，不证明远端状态或允许重传。"
+      },
+      {
+        "code": "live_wechat_adapter",
+        "status": "blocked",
+        "scope": "wechat-draft",
+        "detail": "统一适配器已实现默认关闭的HTTPS连接层；CLI仍只允许模拟，真实账号未接入验收。",
+        "action": "先确认账号能力、现行官方契约和授权，再连接安全凭据及经审核稿件的真实受控流程。"
+      },
+      {
+        "code": "wechat_api_contract",
+        "status": "unknown",
+        "scope": "wechat-draft",
+        "detail": "API路径、字段、素材限制和令牌约定尚未对照可访问的现行微信官方文档验证。",
+        "action": "接入前逐项核实当前官方接口契约及账号实际权限，模拟成功不构成验证。"
+      },
+      {
+        "code": "account_permissions",
+        "status": "unknown",
+        "scope": "wechat-draft",
+        "detail": "未读取公众号后台，主体、认证及实际接口权限未确认。",
+        "action": "由持有人确认素材、草稿和分析权限；不能仅按个人/企业类型推断。"
+      },
+      {
+        "code": "credential_management",
+        "status": "blocked",
+        "scope": "wechat-draft",
+        "detail": "已实现内存令牌缓存、过期刷新、并发保护与失败冷却；实际安全凭据渠道、共享刷新和出口白名单尚未确认。",
+        "action": "凭据仅显式安全注入，默认不读；确认保管、共享使用与撤销方式，勿把密钥放进聊天或仓库。"
+      },
+      {
+        "code": "real_reconciliation",
+        "status": "blocked",
+        "scope": "wechat-draft",
+        "detail": "已实现回执ID优先查询、无ID候选人工确认及持久尝试/查询上限；真实平台行为尚未验证。",
+        "action": "受控实号验证一致性、字段、分页与回读；唯一新候选也不能自动认领，结果不明不重传。"
+      },
+      {
+        "code": "wechat_media_and_layout",
+        "status": "blocked",
+        "scope": "wechat-draft",
+        "detail": "本地data图片及模拟素材地址（含API模拟的HTTP形状地址）未经过真实微信上传。",
+        "action": "确认接口限制及授权、替换官方素材地址并验证草稿与手机客户端。"
+      },
+      {
+        "code": "editorial_platform_policy",
+        "status": "unknown",
+        "scope": "wechat-draft",
+        "detail": "AI 标识、原创声明适用条件及审核责任人未完成账号侧确认。",
+        "action": "按接入时实际平台要求确认；维持人工审核，不自动冒用原创。"
+      },
+      {
+        "code": "automatic_composition",
+        "status": "blocked",
+        "scope": "automated",
+        "detail": "已实现通用模型请求及受控HTTPS传输层，但业务管线仅接纳模拟响应，真实价格预留与账单结算尚未启用。",
+        "action": "按集中清单确认来源外发、供应商、角色模型及完整费项；补齐真实费用与恢复闭环后再放行。"
+      },
+      {
+        "code": "source_runtime_policy",
+        "status": "unknown",
+        "scope": "automated",
+        "detail": "来源范围、访问条款、速率和持续采集授权尚未确认；没有生产轮询与每站点持久速率控制。",
+        "action": "逐来源确认权限和频率要求；需要额外控制时先实现并测试，不能以单次读取替代持续授权。"
+      },
+      {
+        "code": "scheduled_worker",
+        "status": "blocked",
+        "scope": "automated",
+        "detail": "定时运行按要求关闭，且没有生产 worker/调度部署。",
+        "action": "仅在完整流程验收并获授权后配置独立任务、日志、备份与告警。"
+      },
+      {
+        "code": "live_analytics",
+        "status": "unknown",
+        "scope": "automated",
+        "detail": "指标目前仅支持人工导入，没有真实账号数据链路。",
+        "action": "确认可用字段、文章身份、统计口径、时间窗口和可验证归因。"
+      }
+    ],
+    "inspection_only": true,
+    "network_calls": 0,
+    "credentials_read": false,
+    "state_mutations": 0
+  }
+}

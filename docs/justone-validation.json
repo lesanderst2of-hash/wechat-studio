@@ -1,0 +1,22 @@
+{
+  "scope": "new Just One API module only",
+  "python": "3.13.5",
+  "tests": 29,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "resource_warning_strict": true,
+  "python_3_11_syntax": true,
+  "real_provider_requests": 0,
+  "full_existing_regression_run": false,
+  "deployment": false,
+  "fixture_type": "synthetic",
+  "git_blob_shas": {
+    "tests/test_justone_sources.py": "d7aceaeb2210e26a3276da9628c15025c36247ae",
+    "wechat_studio/__init__.py": "0efab73a4cde50d4b449b5a590c645108e0f8539",
+    "wechat_studio/justone_sources/__init__.py": "0ffa53bccd80d0d5332c595735c81f9af532e197",
+    "wechat_studio/justone_sources/__main__.py": "0939bddb2375936aeabe58a64611960cf10606f3",
+    "wechat_studio/justone_sources/justone.py": "85ba6e577b0642274183c272054265e40b85bb04",
+    "wechat_studio/justone_sources/normalize.py": "bfdd532000dd5f8a5fefa87b70ac6f9fc872000d"
+  }
+}

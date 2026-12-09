@@ -1,0 +1,56 @@
+{
+  "date": "2026-10-22",
+  "base_commit": "e4dc9c1ca761be52efac05d9f64a65d1ea6c757e",
+  "python": "3.13.5",
+  "unit_and_loopback_http_tests": {
+    "passed": 27,
+    "failed": 0,
+    "resource_warnings": "treated as errors"
+  },
+  "browser": {
+    "checks_passed": 10,
+    "checks": [
+      "initial_load_zero_provider_calls",
+      "plan_button_zero_provider_calls",
+      "demo_and_platform_filter",
+      "json_download_valid",
+      "mobile_390_no_horizontal_overflow",
+      "cancelled_confirmation_zero_provider_calls",
+      "synthetic_live_partial_failure_token_redaction_xss_safety",
+      "no_browser_persistence",
+      "reload_and_status_recover_without_respending",
+      "no_external_browser_requests_or_js_errors"
+    ],
+    "provider_calls": "3 synthetic; 0 real",
+    "browser_mode": "offline DOM with Python bridge to real loopback HTTP; direct browser loopback is policy-blocked",
+    "external_browser_requests": 0,
+    "js_errors": []
+  },
+  "python_311_syntax": "passed for 4 new Python files",
+  "javascript_syntax": "node --check passed",
+  "real_supplier_calls": 0,
+  "deployment": false,
+  "full_legacy_regression_run": false,
+  "source_hashes": {
+    "wechat_studio/control.py": {
+      "sha256": "4945209fa65e96d71fec18c36a62077cb2428277a9c76be13981670e5168aecb",
+      "git_blob_sha": "d7db4b5a8e98926078982e99524ad7349cc77525"
+    },
+    "wechat_studio/control_page.py": {
+      "sha256": "eff467fce2dd2a08f29cbf09e69ba48e45e4a5224bd493265133dcf3ee465710",
+      "git_blob_sha": "33ab459874900dab16321e88193a2cc12430fdc9"
+    },
+    "tests/test_control.py": {
+      "sha256": "30a53dbf1bb74ba9217cdee62ead91ae4a072d5f33c99327eba6f090ad5f99f6",
+      "git_blob_sha": "1efa7c839aabcb8913202e8c42e0e6d53fa6ae94"
+    },
+    "tools/check_control_browser.py": {
+      "sha256": "c58861e05ff5523559ae80724f4682be346e191749c14f5a9a15c1dbad6f8e68",
+      "git_blob_sha": "d9228e62cefe9137c1ee95546d0228f7047a23c4"
+    },
+    "CONTROL_PANEL.md": {
+      "sha256": "d40954a5106d49c13e6517043b719cc595aedb83a71fd1c9d60c87fda79d23e3",
+      "git_blob_sha": "dc5c2fb53775eaa460d3fa52a347ca0ca4029000"
+    }
+  }
+}

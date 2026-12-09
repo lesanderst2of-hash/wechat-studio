@@ -1,0 +1,26 @@
+[
+  {
+    "id": "ollama-rss-fixture", "kind": "rss",
+    "url": "https://ollama.com/fixtures/news.rss",
+    "allowed_domains": ["ollama.com"], "publisher": "Ollama（本地采集演练）",
+    "origin_id": "ollama", "original_group": "ollama-structured-outputs-doc",
+    "primary": true, "category": "ai_tools", "enabled": true, "max_age_hours": 336
+  },
+  {
+    "id": "ollama-atom-fixture", "kind": "atom",
+    "url": "https://docs.ollama.com/fixtures/updates.atom",
+    "allowed_domains": ["ollama.com"], "publisher": "Ollama（本地采集演练）",
+    "origin_id": "ollama", "original_group": "ollama-structured-outputs-doc",
+    "primary": true, "category": "ai_tools", "enabled": true, "max_age_hours": 336
+  },
+  {
+    "id": "ollama-json-fixture", "kind": "json",
+    "url": "https://ollama.com/fixtures/news.json",
+    "allowed_domains": ["ollama.com"], "publisher": "Ollama（本地采集演练）",
+    "origin_id": "ollama", "primary": true, "category": "ai_tools", "enabled": true,
+    "max_age_hours": 336, "items_path": "data.items",
+    "fields": {"url": "link", "original_url": "original.url", "title": "headline",
+               "summary": "summary", "published_at": "published_at",
+               "original_group": "original.group"}
+  }
+]

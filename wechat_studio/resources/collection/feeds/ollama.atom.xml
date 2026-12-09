@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>本地模拟 Atom；非真实订阅端点</title>
+  <id>https://docs.ollama.com/fixtures/updates.atom</id>
+  <updated>2026-10-19T00:00:00Z</updated>
+  <entry>
+    <title>离线演练：同一官方文档的重复线索</title>
+    <id>urn:fixture:structured-outputs</id>
+    <link rel="alternate" href="https://docs.ollama.com/capabilities/structured-outputs#example"/>
+    <published>2026-10-19T00:00:00Z</published>
+    <summary>与 RSS 同源同稿；不能当第二份独立证据。</summary>
+  </entry>
+</feed>

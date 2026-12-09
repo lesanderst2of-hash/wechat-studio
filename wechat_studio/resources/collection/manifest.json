@@ -1,0 +1,14 @@
+{
+  "https://ollama.com/fixtures/news.rss": {
+    "path": "feeds/ollama.rss.xml", "content_type": "application/rss+xml"
+  },
+  "https://docs.ollama.com/fixtures/updates.atom": {
+    "path": "feeds/ollama.atom.xml", "content_type": "application/atom+xml"
+  },
+  "https://ollama.com/fixtures/news.json": {
+    "path": "feeds/ollama.json", "content_type": "application/json"
+  },
+  "https://docs.ollama.com/capabilities/structured-outputs": {
+    "path": "original/structured-outputs.txt", "content_type": "text/plain"
+  }
+}
