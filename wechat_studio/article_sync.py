@@ -6,11 +6,10 @@ Nothing in this module deletes article files, commits, or pushes.
 """
 
 import hashlib
-import json
 from pathlib import Path
 
 from .adapter import AdapterError
-from .article_files import (UPLOADIMG_LIMIT, VIDEO_LIMIT, image_limit_problem,
+from .article_files import (VIDEO_LIMIT, image_limit_problem,
                             limit_detail, parse_article, render_html, write_preview)
 from .cover_art import render_title_cover
 from .paths import data_root

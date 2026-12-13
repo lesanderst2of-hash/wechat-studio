@@ -284,7 +284,10 @@ def _article_command(args):
     return 0
 
 
-def main(argv=None):
+def main(argv=None, clock=None):
+    def current_time():
+        return clock() if clock is not None else datetime.now(timezone.utc)
+
     args = parser().parse_args(argv)
     work = None
     try:
@@ -361,7 +364,7 @@ def main(argv=None):
                 raise WorkflowError("invalid_generation_input")
             result = build_editorial_plan(packet["topic"], packet["evidence"],
                 supplied=load_json(args.plan) if args.plan else None, cfg=cfg,
-                now=datetime.now(timezone.utc))
+                now=current_time())
             if args.output:
                 atomic_json(args.output, result)
         elif args.command == "revise":
@@ -378,7 +381,7 @@ def main(argv=None):
             elif args.connection:
                 raise WorkflowError("mock_model_responses_required")
             client = client or FixtureCompositionClient()
-            now = datetime.now(timezone.utc)
+            now = current_time()
             revised = revise_draft(packet["article"], packet["topic"], packet["evidence"],
                                    packet["instructions"], client, cfg=cfg, now=now)
             review = independent_review(revised["article"], packet["topic"], packet["evidence"],
@@ -402,13 +405,13 @@ def main(argv=None):
             raw = read_local_bytes(args.input, 1_000_000)
             result = analyze_snapshot(raw, source_ref={"repo": "https://github.com/adsorgcn/WorkBuddy",
                 "commit": args.commit, "path": "data/hot/latest.json"},
-                now=datetime.now(timezone.utc), groups=args.groups)
+                now=current_time(), groups=args.groups)
             if args.output:
                 atomic_json(args.output, result)
         elif args.command == "model-plan":
             from .integration import model_plan
             result = model_plan(load_json(args.input), cfg, connection=load_json(args.connection)
-                                if args.connection else None, now=datetime.now(timezone.utc))
+                                if args.connection else None, now=current_time())
             if args.output:
                 atomic_json(args.output, result)
         elif args.command == "enrich":
@@ -421,7 +424,7 @@ def main(argv=None):
             result = {"saved": str(Path(args.output).resolve()), "verified": False,
                       "simulation": False, "network_calls": 1}
         else:
-            work = Workflow(args.state, cfg)
+            work = Workflow(args.state, cfg, clock=clock)
             if args.command in ("demo", "prepare", "prepare-markdown"):
                 if args.command == "demo":
                     from .demo import demo_resources

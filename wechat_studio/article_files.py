@@ -312,9 +312,11 @@ def render_html(article, url_for, *, preview_notes=()):
                             for line in lines)
             html.append(f'<ul style="{style["ul"]}">{items}</ul>')
         elif all(re.match(r"\d+\. ", line) for line in lines):
-            items = "".join(
-                f'<li style="{style["li"]}">{_render_text(re.sub(r"^\\d+\\. ", "", line).strip(), style)}</li>'
-                for line in lines)
+            ordered = []
+            for line in lines:
+                text = re.sub(r"^\d+\. ", "", line).strip()
+                ordered.append(f'<li style="{style["li"]}">{_render_text(text, style)}</li>')
+            items = "".join(ordered)
             html.append(f'<ol style="{style["ul"]}">{items}</ol>')
         else:
             pieces = _pieces(block)

@@ -275,7 +275,8 @@ class APIWorkflowTests(unittest.TestCase):
         import io
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            code = main(["--state", str(self.root / "cli.sqlite3"), "pipeline-demo", "--output", str(self.root / "cli")])
+            code = main(["--state", str(self.root / "cli.sqlite3"), "pipeline-demo", "--output", str(self.root / "cli")],
+                        clock=lambda: NOW)
         result = json.loads(output.getvalue())
         self.assertEqual(code, 0, result)
         self.assertEqual(result["state"], "awaiting_approval")

@@ -11,7 +11,7 @@ route, and it is constructed only after an explicit per-invocation opt-in.
 import re
 from urllib.parse import urlencode
 
-from .adapter import AdapterError, CapabilityUnconfirmed, InvalidPayload, ResultUnknown
+from .adapter import AdapterError, InvalidPayload, ResultUnknown
 from .wechat_connection import connection_profile, require_capabilities
 from .wechat_http import WechatHTTPS, _json_bytes, _text
 from .wechat_live import _VerifiedProvider

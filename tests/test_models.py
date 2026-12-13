@@ -2,14 +2,8 @@
 
 import copy
 import json
-import os
 import socket
-import ssl
-import threading
-import time
 import unittest
-from pathlib import Path
-from unittest.mock import MagicMock, Mock, patch
 
 from wechat_studio.models import (DEFAULT_MOCK_CONNECTION, ChatCompletionsClient,
     MockChatTransport, validate_connection)

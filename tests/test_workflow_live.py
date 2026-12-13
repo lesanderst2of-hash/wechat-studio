@@ -151,7 +151,8 @@ class UploadLiveCliTests(unittest.TestCase):
                                  "upload", article["id"],
                                  "--live", "--allow-live", "--confirm-upload",
                                  "--connection", str(root / "connection.json"),
-                                 "--credentials-file", str(credentials)])
+                                 "--credentials-file", str(credentials)],
+                                clock=lambda: NOW)
                 self.assertEqual(code, 0, out.getvalue())
                 result = json.loads(out.getvalue())
                 self.assertEqual(result["state"], "draft_uploaded")

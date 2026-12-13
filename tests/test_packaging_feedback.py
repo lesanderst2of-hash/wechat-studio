@@ -110,13 +110,11 @@ class DemoResourceTests(unittest.TestCase):
             # Freeze the workflow clock only for this local fixture demonstration. Sources
             # remain unmodified, and the real CLI retains current-time freshness checks.
             script = ("import sys;sys.path.insert(0," + repr(str(installed)) + ");"
-                "from datetime import datetime;import wechat_studio.workflow as w;"
+                "from datetime import datetime;"
                 "at=datetime.fromisoformat(sys.argv[1]);"
-                "original=w.Workflow.__init__;"
-                "w.Workflow.__init__=lambda self,*a,**k:original(self,*a,"
-                "clock=lambda:at,**k);"
                 "from wechat_studio.cli import main;raise SystemExit(main([\"--state\","
-                "sys.argv[2],sys.argv[4] if len(sys.argv)>4 else \"demo\",\"--output\",sys.argv[3]]+sys.argv[5:]))")
+                "sys.argv[2],sys.argv[4] if len(sys.argv)>4 else \"demo\",\"--output\",sys.argv[3]]+sys.argv[5:],"
+                "clock=lambda:at))")
             run = subprocess.run([sys.executable, "-c", script, "2026-10-19T04:00:00+00:00",
                                   str(root / "state.sqlite3"), str(root / "previews")],
                                  cwd=root, capture_output=True,

@@ -77,7 +77,8 @@ class GeneralIntegrationTests(unittest.TestCase):
     def cli(self, args):
         output = io.StringIO()
         with redirect_stdout(output), patch("wechat_studio.cli.datetime") as clock, \
-                patch("wechat_studio.cli.Workflow", side_effect=lambda *a, **k: Workflow(*a, clock=lambda: NOW, **k)):
+                patch("wechat_studio.cli.Workflow",
+                      side_effect=lambda *a, **k: Workflow(*a, **{**k, "clock": lambda: NOW})):
             clock.now.return_value = NOW
             code = main(args)
         return code, json.loads(output.getvalue())
