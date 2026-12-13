@@ -24,6 +24,8 @@ jobs:
           # requirements-admin-test.txt adds httpx (Starlette TestClient)
           # on top of the admin runtime pins.
           pip install -e ".[admin]" -r requirements-admin-test.txt ruff
+      - name: Install a CJK font for cover rendering tests
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
       - name: Lint (syntax errors and pyflakes only)
         run: ruff check --select E9,F .
       - name: Run the full unittest suite
