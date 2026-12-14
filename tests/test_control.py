@@ -7,6 +7,7 @@ import socket
 import tempfile
 import threading
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
@@ -440,15 +441,15 @@ class AccountProfileEditTests(ProviderGuard):
 
     def test_profile_save_rejects_secret_bearing_payload(self):
         app, path = self.editable_app()
-        before = open(path, "rb").read()
+        before = Path(path).read_bytes()
         with self.assertRaises(ControlError) as error:
             app.save_account_profile({**account_profile(), "app_secret": ACCOUNT_SECRET})
         self.assertEqual(error.exception.code, "profile_secret_rejected")
-        self.assertEqual(open(path, "rb").read(), before)
+        self.assertEqual(Path(path).read_bytes(), before)
 
     def test_profile_save_rejects_schema_violations(self):
         app, path = self.editable_app()
-        before = open(path, "rb").read()
+        before = Path(path).read_bytes()
         bad_payloads = (
             {**account_profile(), "unknown_field": True},
             {**account_profile(), "api_contract_confirmed": "yes"},
@@ -462,17 +463,17 @@ class AccountProfileEditTests(ProviderGuard):
                 with self.assertRaises(ControlError) as error:
                     app.save_account_profile(bad)
                 self.assertEqual(error.exception.code, "profile_invalid")
-        self.assertEqual(open(path, "rb").read(), before)
+        self.assertEqual(Path(path).read_bytes(), before)
 
     def test_account_check_returns_status_and_writes_nothing(self):
         app, path = self.editable_app()
-        before = open(path, "rb").read()
+        before = Path(path).read_bytes()
         status = app.account_check()
         self.assertEqual(status["status"], "ok")
         self.assertTrue(status["fingerprint_match"])
         self.assertEqual(status["network_calls"], 0)
         self.assertEqual(status["state_mutations"], 0)
-        self.assertEqual(open(path, "rb").read(), before)
+        self.assertEqual(Path(path).read_bytes(), before)
         self.assertEqual(os.listdir(os.path.dirname(path)), ["connection.json"])
 
 
@@ -705,15 +706,15 @@ class AccountProfileHTTPTests(ProviderGuard):
         self.assertTrue(status["confirmations"]["api_contract_confirmed"])
         with open(self.profile_path, encoding="utf-8") as handle:
             self.assertTrue(json.load(handle)["api_contract_confirmed"])
-        before = open(self.profile_path, "rb").read()
+        before = Path(self.profile_path).read_bytes()
         code, text = self.request("POST", "/api/account/check", "{}")
         self.assertEqual(code, 200)
         self.assertEqual(json.loads(text)["status"], "ok")
-        self.assertEqual(open(self.profile_path, "rb").read(), before)
+        self.assertEqual(Path(self.profile_path).read_bytes(), before)
         self.assertNotIn(ACCOUNT_SECRET, text)
 
     def test_profile_save_secret_bearing_rejected_with_envelope(self):
-        before = open(self.profile_path, "rb").read()
+        before = Path(self.profile_path).read_bytes()
         code, text = self.request("POST", "/api/account/profile",
                                   json.dumps({**account_profile(),
                                               "app_secret": ACCOUNT_SECRET}))
@@ -722,7 +723,7 @@ class AccountProfileHTTPTests(ProviderGuard):
         self.assertFalse(value["ok"])
         self.assertEqual(value["error"]["code"], "profile_secret_rejected")
         self.assertNotIn(ACCOUNT_SECRET, text)
-        self.assertEqual(open(self.profile_path, "rb").read(), before)
+        self.assertEqual(Path(self.profile_path).read_bytes(), before)
 
     def test_profile_endpoints_require_control_key(self):
         self.assertEqual(self.request(headers={"X-Control-Key": "wrong"})[0], 403)

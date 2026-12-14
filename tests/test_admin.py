@@ -111,7 +111,8 @@ class AdminTests(unittest.TestCase):
     def test_missing_required_claim(self):
         decoded = jwt.decode(self.token, options={'verify_signature': False})
         for name in ('iss', 'aud', 'exp', 'iat', 'sub', 'email'):
-            claims = dict(decoded); claims.pop(name)
+            claims = dict(decoded)
+            claims.pop(name)
             bad = jwt.encode(claims, self.private, algorithm='RS256', headers={'kid':'synthetic-test-key'})
             self.assertEqual(self.client.get('/', headers={'Cf-Access-Jwt-Assertion':bad}).status_code,401)
 
@@ -176,7 +177,8 @@ class AdminTests(unittest.TestCase):
         self.assertNotIn(TOKEN,r.text)
 
     def test_credential_delete_preserves_history(self):
-        self.save();self.search()
+        self.save()
+        self.search()
         self.assertEqual(self.post('/api/credential',{'action':'delete'}).status_code,200)
         state = self.app.store.snapshot(3)
         self.assertEqual(state['reserved'],1)
@@ -200,7 +202,8 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(len(self.calls),1)
 
     def test_restarted_app_reuses_result_and_reservations(self):
-        self.save();first=self.search().json()
+        self.save()
+        first=self.search().json()
         app = AdminApplication(self.settings)
         identity = self.app.auth.verify(self.token)
         result = app.search({**OPTS,'request_id':'test-request-0001','confirm_billable':True},identity)
@@ -209,12 +212,14 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(len(self.calls),1)
 
     def test_same_id_different_query_rejected(self):
-        self.save();self.search()
+        self.save()
+        self.search()
         self.assertEqual(self.search(keyword='different').status_code,409)
         self.assertEqual(len(self.calls),1)
 
     def test_credential_rotation_does_not_conflict_completed_request(self):
-        self.save();first=self.search()
+        self.save()
+        first=self.search()
         self.assertEqual(first.status_code,200)
         rotated = self.post('/api/credential',{'action':'save','token':TOKEN + '-rotated'})
         self.assertEqual(rotated.status_code,200)
@@ -238,7 +243,8 @@ class AdminTests(unittest.TestCase):
         self.assertIn('STUDIO_DAILY_REQUEST_LIMIT',str(caught.exception))
 
     def test_budget_checked_for_whole_batch(self):
-        self.save();self.search()
+        self.save()
+        self.search()
         self.assertEqual(self.search('test-request-0002',sources=['wechat','zhihu','xiaohongshu']).status_code,429)
         self.assertEqual(len(self.calls),1)
 
@@ -251,7 +257,8 @@ class AdminTests(unittest.TestCase):
         self.save()
         with patch('wechat_studio.justone_sources.justone._http',side_effect=TimeoutError(TOKEN)):
             r=self.search()
-        self.assertFalse(r.json()['ok']);self.assertNotIn(TOKEN,r.text)
+        self.assertFalse(r.json()['ok'])
+        self.assertNotIn(TOKEN,r.text)
         self.assertEqual(self.app.store.snapshot(3)['unresolved'],1)
         self.assertEqual(self.search('test-request-0002').status_code,409)
         self.assertEqual(self.post('/api/acknowledge',{'request_id':'test-request-0001','confirmed':True}).status_code,200)
@@ -262,7 +269,8 @@ class AdminTests(unittest.TestCase):
     def test_partial_failure_keeps_successful_results(self):
         self.save()
         def response(req,timeout):
-            if '/zhihu/' in req.full_url: raise TimeoutError()
+            if '/zhihu/' in req.full_url:
+                raise TimeoutError()
             return self.provider(req,timeout)
         with patch('wechat_studio.justone_sources.justone._http',response):
             r=self.search(sources=['wechat','zhihu','xiaohongshu'])
@@ -270,19 +278,28 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(self.app.store.snapshot(3)['reserved'],3)
 
     def test_inflight_lock_prevents_acknowledgement_and_other_batches(self):
-        self.save(); started=threading.Event();finish=threading.Event()
+        self.save()
+        started=threading.Event()
+        finish=threading.Event()
         def slow(req,timeout):
-            started.set();finish.wait(5);return self.provider(req,timeout)
+            started.set()
+            finish.wait(5)
+            return self.provider(req,timeout)
         identity=self.app.auth.verify(self.token)
         opts={**OPTS,'request_id':'test-request-0001','confirm_billable':True}
         with patch('wechat_studio.justone_sources.justone._http',slow):
-            thread=threading.Thread(target=lambda:self.app.search(opts,identity));thread.start()
+            thread=threading.Thread(target=lambda:self.app.search(opts,identity))
+            thread.start()
             self.assertTrue(started.wait(3))
             try:
-                with self.assertRaises(AdminError): self.app.store.acknowledge('test-request-0001')
+                with self.assertRaises(AdminError):
+                    self.app.store.acknowledge('test-request-0001')
                 other=AdminApplication(self.settings)
-                with self.assertRaises(AdminError): other.search({**opts,'request_id':'test-request-0002'},identity)
-            finally: finish.set();thread.join(5)
+                with self.assertRaises(AdminError):
+                    other.search({**opts,'request_id':'test-request-0002'},identity)
+            finally:
+                finish.set()
+                thread.join(5)
         self.assertEqual(len(self.calls),1)
 
     def test_crashed_reservation_remains_after_reopen(self):
@@ -291,26 +308,33 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(reopened.snapshot(3)['unresolved'],1)
         reopened.acknowledge('test-request-crash')
         self.assertEqual(reopened.snapshot(3)['reserved'],2)
-        with self.assertRaises(AdminError):reopened.reserve('test-request-crash','sig',2,3)
+        with self.assertRaises(AdminError):
+            reopened.reserve('test-request-crash','sig',2,3)
 
     def test_wrong_master_key_refused(self):
         (self.directory/'master.key').write_bytes(Fernet.generate_key())
-        with self.assertRaises(Exception): Store(self.directory)
+        with self.assertRaises(Exception):
+            Store(self.directory)
 
     def test_missing_database_not_recreated(self):
         (self.directory/'admin.sqlite3').unlink()
-        with self.assertRaises(Exception):Store(self.directory)
+        with self.assertRaises(Exception):
+            Store(self.directory)
         self.assertFalse((self.directory/'admin.sqlite3').exists())
 
     def test_no_state_reinitialization_or_symlink(self):
-        with self.assertRaises(ValueError):initialize(self.directory)
-        link=Path(self.temp.name)/'link';link.symlink_to(self.directory,target_is_directory=True)
-        with self.assertRaises(ValueError):Store(link)
+        with self.assertRaises(ValueError):
+            initialize(self.directory)
+        link=Path(self.temp.name)/'link'
+        link.symlink_to(self.directory,target_is_directory=True)
+        with self.assertRaises(ValueError):
+            Store(link)
 
     def test_private_permissions_enforced(self):
         self.assertEqual((self.directory/'master.key').stat().st_mode&0o777,0o600)
         (self.directory/'master.key').chmod(0o644)
-        with self.assertRaises(ValueError):Store(self.directory)
+        with self.assertRaises(ValueError):
+            Store(self.directory)
 
     def test_owner_change_refused(self):
         with self.assertRaises(ValueError):
@@ -322,7 +346,8 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(self.post('/api/wechat',data).status_code,200)
         self.assertEqual(self.post('/api/wechat',{**data,'appsecret':'no'}).status_code,400)
         result=self.client.get('/api/status',headers=self.headers()).json()
-        self.assertFalse(result['wechat_connected']);self.assertFalse(result['publishing_enabled'])
+        self.assertFalse(result['wechat_connected'])
+        self.assertFalse(result['publishing_enabled'])
         self.assertEqual(result['wechat']['status'],'registered_not_connected')
         self.assertEqual(self.calls,[])
 
@@ -341,9 +366,11 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(self.post('/api/search',{**OPTS,'url':'https://evil.test'}).status_code,400)
 
     def test_history_result_is_authenticated_and_does_not_repeat_call(self):
-        self.save();self.search()
+        self.save()
+        self.search()
         r=self.post('/api/result',{'request_id':'test-request-0001'})
-        self.assertEqual(r.status_code,200);self.assertNotIn(TOKEN,r.text)
+        self.assertEqual(r.status_code,200)
+        self.assertNotIn(TOKEN,r.text)
         self.assertEqual(len(self.calls),1)
 
     def test_ui_has_no_browser_storage_or_html_injection(self):
@@ -360,7 +387,9 @@ class AdminTests(unittest.TestCase):
         initial=dict(origin=self.settings.origin,team=self.settings.team,audience=self.settings.audience,
                      email=self.settings.email,directory=self.directory)
         for overrides in cases:
-            with self.subTest(overrides=overrides),self.assertRaises(ValueError):Settings(**(initial|overrides))
+            with self.subTest(overrides=overrides),self.assertRaises(ValueError):
+                Settings(**(initial|overrides))
 
 
-if __name__=='__main__':unittest.main()
+if __name__=='__main__':
+    unittest.main()

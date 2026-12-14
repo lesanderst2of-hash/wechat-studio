@@ -73,8 +73,10 @@ def main():
                  'excerpt':secret}]}}).encode())
         def req(port, path, data=None, auth=True, csrf='', origin=None):
             headers={'Host':'studio.example.test'}
-            if auth: headers['Cf-Access-Jwt-Assertion']=token
-            if csrf: headers['X-Control-Key']=csrf
+            if auth:
+                headers['Cf-Access-Jwt-Assertion']=token
+            if csrf:
+                headers['X-Control-Key']=csrf
             raw=None
             if data is not None:
                 raw=json.dumps(data).encode()
@@ -84,7 +86,8 @@ def main():
                 connection.request('POST' if data is not None else 'GET',path,raw,headers)
                 reply=connection.getresponse()
                 return reply.status,reply.read().decode()
-            finally: connection.close()
+            finally:
+                connection.close()
         original_connect=socket.socket.connect
         def loopback_only(sock,address):
             if isinstance(address,tuple) and address[0] not in ('127.0.0.1','::1'):
@@ -93,8 +96,10 @@ def main():
         with patch('socket.socket.connect',loopback_only), patch(
                 'wechat_studio.justone_sources.justone._http',provider):
             with service(build()) as port:
-                assert req(port,'/',auth=False)[0]==401;checks.append('anonymous denied')
-                code,html=req(port,'/');assert code==200
+                assert req(port,'/',auth=False)[0]==401
+                checks.append('anonymous denied')
+                code,html=req(port,'/')
+                assert code==200
                 csrf=re.search('name="control-key" content="([a-f0-9]+)"',html).group(1)
                 checks.append('RSA authenticated page')
                 for path in ['/app.css','/app.js']:
@@ -104,7 +109,8 @@ def main():
                 assert req(port,'/api/plan',opts,csrf=csrf)[0]==200 and not calls
                 checks.append('zero provider preview')
                 assert req(port,'/api/credential',{'action':'save','token':secret},csrf=csrf)[0]==200
-                assert not calls;checks.append('encrypted credential save without provider call')
+                assert not calls
+                checks.append('encrypted credential save without provider call')
                 op={**opts,'request_id':'local-http-attempt-01','confirm_billable':True}
                 code,body=req(port,'/api/search',op,csrf=csrf)
                 assert code==200 and json.loads(body)['ok'] and secret not in body and len(calls)==1
@@ -114,7 +120,8 @@ def main():
                 assert req(port,'/api/plan',opts,csrf=csrf,origin='https://evil.test')[0]==403
                 checks.append('cross-origin denied')
             with service(build()) as port:
-                _,html=req(port,'/');csrf=re.search('name="control-key" content="([a-f0-9]+)"',html).group(1)
+                _,html=req(port,'/')
+                csrf=re.search('name="control-key" content="([a-f0-9]+)"',html).group(1)
                 code,body=req(port,'/api/status',csrf=csrf)
                 state=json.loads(body)
                 assert code==200 and state['reserved']==1 and state['credential_configured']
@@ -131,4 +138,5 @@ def main():
                       'note':'Real loopback HTTP; authentication keys and upstream responses are synthetic.'},ensure_ascii=False,indent=2))
 
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    main()
