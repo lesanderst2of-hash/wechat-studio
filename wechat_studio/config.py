@@ -67,7 +67,9 @@ def settings(path=None, overrides=None, *, allow_paid_models=False):
         raise WorkflowError("invalid_config")
     try:
         ZoneInfo(cfg["timezone"])
-    except (ZoneInfoNotFoundError, TypeError):
+    except (ZoneInfoNotFoundError, TypeError, ValueError):
+        # ZoneInfo raises ValueError (not ZoneInfoNotFoundError) for keys that
+        # are not normalized relative paths, e.g. "..", "" or "/etc/passwd".
         raise WorkflowError("invalid_timezone") from None
     cats = cfg["categories"]
     if not isinstance(cats, dict) or set(cats) != set(DEFAULTS["categories"]):

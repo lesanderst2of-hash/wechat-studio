@@ -9,17 +9,20 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tests.helpers import NOW, config
-from wechat_studio.adapter import CapabilityUnconfirmed, InvalidPayload
+from wechat_studio.adapter import CapabilityUnconfirmed, InvalidPayload, ResultUnknown
 from wechat_studio.cli import main, parser
 from wechat_studio.composition import REVIEW_CHECKS, generate_draft
 from wechat_studio.draft_release import (RELEASE_PATH, ReleaseClient, ReleaseHTTPS,
-                                         ReleaseRefused, build_release_client)
+                                         ReleaseRefused, ReleaseRejected,
+                                         build_release_client)
 from wechat_studio.editorial import content_hash
 from wechat_studio.models import DEFAULT_MOCK_CONNECTION, ChatCompletionsClient, MockChatTransport
 from wechat_studio.safety import WorkflowError, canonical
 from wechat_studio.studio_flow import cite_lead, run_studio_flow
+from wechat_studio.wechat_connection import CAPABILITIES, connection_profile
 from wechat_studio.wechat_http import WechatHTTPS
-from wechat_studio.wechat_tokens import account_fingerprint
+from wechat_studio.wechat_tokens import (CredentialAccountMismatch, InvalidCredentials,
+                                         WechatCredentials, account_fingerprint)
 from wechat_studio.workflow import Workflow
 
 URL = "https://www.zhihu.com/question/555"
@@ -250,6 +253,175 @@ class StudioFlowTests(unittest.TestCase):
             build_release_client({}, lambda: called.append("provider"), allow_live=False,
                                  confirm=False, transport_factory=lambda _fp: called.append("net"))
         self.assertEqual(called, [])
+
+    def _release_client(self, response=None, error=None):
+        transport_calls = []
+        token_calls = []
+
+        class Transport:
+            def request(self, method, path, *, query=None, json=None, body=None,
+                        headers=None):
+                transport_calls.append(path)
+                if error is not None:
+                    raise error
+                return response
+
+        class Tokens:
+            def get_token(self):
+                token_calls.append("token")
+                return "A" * 24
+
+        return ReleaseClient(Transport(), Tokens()), transport_calls, token_calls
+
+    def test_submit_draft_rejects_bad_media_id_before_token_or_network(self):
+        client, transport_calls, token_calls = self._release_client(
+            {"errcode": 0, "publish_id": 1})
+        for media_id in ("", "a b", "https://example.invalid/x", "x" * 513, 123, None):
+            with self.subTest(media_id=media_id):
+                with self.assertRaises(InvalidPayload):
+                    client.submit_draft(media_id)
+        self.assertEqual(token_calls, [])
+        self.assertEqual(transport_calls, [])
+
+    def test_submit_draft_ambiguous_outcomes_are_result_unknown_and_never_retried(self):
+        ambiguous = ("not-a-dict", {"errcode": "0", "publish_id": 1},
+                     {"errcode": True, "publish_id": 1}, {"errcode": 0},
+                     {"errcode": 0, "publish_id": 0}, {"errcode": 0, "publish_id": -3},
+                     {"errcode": 0, "publish_id": True},
+                     {"errcode": 0, "publish_id": "bad id!"},
+                     {"errcode": 0, "publish_id": "x" * 65})
+        for response in ambiguous:
+            with self.subTest(response=response):
+                client, transport_calls, _ = self._release_client(response)
+                with self.assertRaises(ResultUnknown):
+                    client.submit_draft("draft-1")
+                self.assertEqual(len(transport_calls), 1)
+        client, transport_calls, _ = self._release_client(error=RuntimeError("boom"))
+        with self.assertRaises(ResultUnknown):
+            client.submit_draft("draft-1")
+        self.assertEqual(len(transport_calls), 1)
+
+    def test_submit_draft_distinguishes_token_errors_from_rejection(self):
+        for code in (40001, 40014, 42001):
+            with self.subTest(errcode=code):
+                client, transport_calls, _ = self._release_client({"errcode": code})
+                with self.assertRaises(ResultUnknown):
+                    client.submit_draft("draft-1")
+                self.assertEqual(len(transport_calls), 1)
+        client, _, _ = self._release_client({"errcode": 45009})
+        with self.assertRaises(ReleaseRejected):
+            client.submit_draft("draft-1")
+        client, _, _ = self._release_client(error=InvalidPayload())
+        with self.assertRaises(InvalidPayload):
+            client.submit_draft("draft-1")
+
+    def test_release_transport_validates_the_single_publish_shape(self):
+        release = ReleaseHTTPS(account_fingerprint("MEMORY_ONLY_APP_ID"),
+                               allow_network=True)
+        valid = {"method": "POST", "path": RELEASE_PATH,
+                 "query": {"access_token": "A" * 16}, "json": {"media_id": "draft-1"}}
+        refused = ({**valid, "method": "GET"}, {**valid, "path": "/cgi-bin/draft/add"},
+                   {**valid, "query": {"access_token": "A" * 16, "extra": "1"}},
+                   {**valid, "query": {}}, {**valid, "query": {"access_token": "a b"}},
+                   {**valid, "query": {"access_token": ""}}, {**valid, "body": b"x"},
+                   {**valid, "headers": {"X-Test": "1"}},
+                   {**valid, "json": {"media_id": "draft-1", "extra": 1}},
+                   {**valid, "json": {}}, {**valid, "json": {"media_id": "bad id"}},
+                   {**valid, "json": "draft-1"})
+        with patch("wechat_studio.http_reader.socket.getaddrinfo") as dns:
+            for kwargs in refused:
+                with self.subTest(kwargs=kwargs):
+                    with self.assertRaises(InvalidPayload):
+                        release.request(**kwargs)
+        dns.assert_not_called()
+
+    def test_release_transport_dispatches_only_the_publish_target(self):
+        release = ReleaseHTTPS(account_fingerprint("MEMORY_ONLY_APP_ID"),
+                               allow_network=True)
+        seen = {}
+
+        def dispatch(path, target, data, content_type):
+            seen.update(path=path, target=target, data=data, content_type=content_type)
+            return {"errcode": 0}
+
+        release._dispatch = dispatch
+        release.request("POST", RELEASE_PATH, query={"access_token": "A" * 16},
+                        json={"media_id": "draft-1"})
+        self.assertEqual(seen["path"], RELEASE_PATH)
+        self.assertEqual(seen["target"], RELEASE_PATH + "?access_token=" + "A" * 16)
+        self.assertEqual(json.loads(seen["data"]), {"media_id": "draft-1"})
+
+    def test_release_transport_token_route_keeps_parent_validation(self):
+        release = ReleaseHTTPS(account_fingerprint("MEMORY_ONLY_APP_ID"),
+                               allow_network=True)
+        seen = {}
+        release._dispatch = lambda path, target, data, ct: seen.update(
+            path=path, data=data) or {"access_token": "A" * 16}
+        payload = {"grant_type": "client_credential", "appid": "MEMORY_ONLY_APP_ID",
+                   "secret": "synthetic-secret-value", "force_refresh": False}
+        release.request("POST", "/cgi-bin/stable_token", json=payload)
+        self.assertEqual(seen["path"], "/cgi-bin/stable_token")
+        self.assertEqual(json.loads(seen["data"]), payload)
+        with self.assertRaises(InvalidPayload):
+            release.request("POST", "/cgi-bin/stable_token", json={})
+
+    def _release_profile(self):
+        profile = connection_profile()
+        profile["account_fingerprint"] = account_fingerprint("MEMORY_ONLY_APP_ID")
+        for key in ("account_permissions_confirmed", "api_contract_confirmed",
+                    "network_access_confirmed", "credential_access_confirmed"):
+            profile[key] = True
+        profile["capabilities"] = {key: True for key in CAPABILITIES}
+        return profile
+
+    def test_build_release_client_requires_both_opt_ins(self):
+        called = []
+        provider = lambda: called.append("provider")  # noqa: E731
+        for kwargs in ({"allow_live": True, "confirm": False},
+                       {"allow_live": False, "confirm": True},
+                       {"allow_live": 1, "confirm": True}):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ReleaseRefused):
+                    build_release_client(self._release_profile(), provider, **kwargs)
+        self.assertEqual(called, [])
+
+    def test_build_release_client_credential_and_transport_gates(self):
+        profile = self._release_profile()
+        gates = {"allow_live": True, "confirm": True}
+        with self.assertRaises(InvalidCredentials):
+            build_release_client(profile, "not-callable", **gates)
+        with self.assertRaises(InvalidCredentials):
+            build_release_client(profile, lambda: "not-credentials", **gates)
+        other = WechatCredentials("OTHER_APP_ID", "synthetic-secret-value")
+        with self.assertRaises(CredentialAccountMismatch):
+            build_release_client(profile, lambda: other, **gates)
+        credentials = WechatCredentials("MEMORY_ONLY_APP_ID", "synthetic-secret-value")
+        with self.assertRaises(ReleaseRefused):
+            build_release_client(profile, lambda: credentials,
+                                 transport_factory=lambda _fp: object(), **gates)
+
+        def tampered(fingerprint):
+            transport = ReleaseHTTPS(fingerprint, allow_network=True)
+            transport.simulation = True
+            return transport
+
+        with self.assertRaises(ReleaseRefused):
+            build_release_client(profile, lambda: credentials,
+                                 transport_factory=tampered, **gates)
+        foreign = lambda _fp: ReleaseHTTPS(account_fingerprint("OTHER_APP_ID"),  # noqa: E731
+                                           allow_network=True)
+        with self.assertRaises(CredentialAccountMismatch):
+            build_release_client(profile, lambda: credentials,
+                                 transport_factory=foreign, **gates)
+
+    def test_build_release_client_happy_path_performs_no_io(self):
+        credentials = WechatCredentials("MEMORY_ONLY_APP_ID", "synthetic-secret-value")
+        with patch("socket.socket", side_effect=AssertionError("network forbidden")):
+            client = build_release_client(
+                self._release_profile(), lambda: credentials,
+                allow_live=True, confirm=True,
+                transport_factory=lambda fp: ReleaseHTTPS(fp, allow_network=True))
+        self.assertIsInstance(client, ReleaseClient)
 
 
 if __name__ == "__main__":
