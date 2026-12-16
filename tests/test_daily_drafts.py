@@ -15,7 +15,7 @@ from tests.helpers import NOW, config
 from wechat_studio.chain import _placeholder_cover_bytes
 from wechat_studio.cli import main, parser
 from wechat_studio.cover_art import render_title_cover
-from wechat_studio.daily_drafts import dispatch_alert, run_daily_drafts
+from wechat_studio.daily_drafts import _safe, dispatch_alert, run_daily_drafts
 from wechat_studio.editorial import _validate_png
 from wechat_studio.safety import WorkflowError
 from wechat_studio.store import Store
@@ -157,6 +157,100 @@ class DailyDraftTests(unittest.TestCase):
         self.assertEqual(result["publications"], 0)
         self.assertEqual(result["alert_dispatch"]["returncode"], 0)
         self.assertIn("uploaded_count", (self.root / "batch-seen.txt").read_text(encoding="utf-8"))
+
+    def test_dispatch_alert_rejects_malformed_commands(self):
+        alert = self.root / "alert.json"
+        alert.write_text("{}\n", encoding="utf-8")
+        self.assertEqual(dispatch_alert(None, alert), {"dispatched": False})
+        self.assertEqual(dispatch_alert("", alert), {"dispatched": False})
+        for command in ("echo hi", 123, [""], ["ok", ""], ["ok\nbad"],
+                        ["ok\x00bad"], ["/bin/true", "line\rbreak"]):
+            with self.subTest(command=command):
+                with self.assertRaisesRegex(WorkflowError, "invalid_alert_command"):
+                    dispatch_alert(command, alert)
+
+    def test_dispatch_alert_reports_launch_failure_and_exit_code(self):
+        alert = self.root / "alert.json"
+        alert.write_text("{}\n", encoding="utf-8")
+        missing = dispatch_alert(["/nonexistent/wechat-studio-hook"], alert)
+        self.assertEqual(missing, {"dispatched": True, "returncode": None})
+        failed = dispatch_alert(
+            [sys.executable, "-c", "import sys; sys.exit(3)"], alert)
+        self.assertEqual(failed, {"dispatched": True, "returncode": 3})
+        with patch("wechat_studio.daily_drafts.subprocess.run",
+                   side_effect=OSError("no exec")) as run:
+            self.assertEqual(dispatch_alert(["/bin/true"], alert),
+                             {"dispatched": True, "returncode": None})
+        argv = run.call_args.args[0]
+        self.assertEqual(argv[-1], str(alert))
+        self.assertFalse(run.call_args.kwargs["shell"])
+        self.assertEqual(run.call_args.kwargs["timeout"], 15)
+
+    def test_safe_redacts_credential_like_payloads_to_counts_only(self):
+        clean = {"day": "2026-10-19", "uploaded_count": 1, "failed": []}
+        self.assertIs(_safe(clean), clean)
+        dirty = {"day": "2026-10-19", "requested": 2, "uploaded_count": 1,
+                 "simulation": True,
+                 "uploaded": [{"url": "https://example.com/x?password=fake-value"}],
+                 "failed": [{"url": "https://example.com/y", "reason": "boom"}]}
+        redacted = _safe(dirty)
+        self.assertTrue(redacted["redacted"])
+        self.assertEqual(redacted["failed_count"], 1)
+        self.assertEqual(redacted["publications"], 0)
+        self.assertNotIn("fake-value", json.dumps(redacted))
+        self.assertNotIn("example.com", json.dumps(redacted))
+
+    def test_symlinked_daily_outputs_are_refused_without_touching_targets(self):
+        work = Workflow(self.root / "closed.sqlite3", config(), clock=lambda: NOW)
+        self.addCleanup(work.close)
+        for name in ("daily.log", "daily-result.json", "daily-alert.json"):
+            with self.subTest(name=name):
+                out = self.root / f"out-{name}"
+                out.mkdir()
+                target = self.root / f"target-{name}"
+                target.write_text("keep-me\n", encoding="utf-8")
+                (out / name).symlink_to(target)
+                with self.assertRaisesRegex(WorkflowError, "symlink_output"):
+                    run_daily_drafts(work, None, output_dir=out, count=1,
+                                     offline_writer=True)
+                self.assertEqual(target.read_text(encoding="utf-8"), "keep-me\n")
+                self.assertFalse((out / "daily-result.json").is_file()
+                                 and not (out / "daily-result.json").is_symlink())
+
+    def test_invalid_daily_counts_are_refused_before_any_drafting(self):
+        work = self.work()
+        for count in (0, 21, True, "3", 1.5):
+            with self.subTest(count=count):
+                with self.assertRaisesRegex(WorkflowError, "invalid_daily_count"):
+                    run_daily_drafts(work, leads(1), output_dir=self.root / "out",
+                                     count=count, offline_writer=True)
+        self.assertEqual(work.store.all(), [])
+        capped = self.work(day=1, daily_candidate_limit=0)
+        result = run_daily_drafts(capped, leads(1), output_dir=self.root / "capped",
+                                  offline_writer=True)
+        self.assertEqual(result["state"], "blocked")
+        self.assertEqual(result["failed"][0]["reason"], "daily_candidate_limit")
+        self.assertEqual(result["uploaded_count"], 0)
+
+    def test_uncitable_rows_are_skipped_and_the_batch_still_lands(self):
+        # Regression: an excerpt that only fails after whitespace
+        # normalization used to pass ranking and abort the whole batch in
+        # cite_lead, so no result/alert/log was written at all.
+        spaced = {"source": "zhihu", "title": "双空格摘要怎么处理",
+                  "url": "https://www.zhihu.com/question/910777",
+                  "excerpt": "词  " * 40, "author": "测试作者"}
+        report = leads(1)
+        report["items"] = [spaced, *report["items"]]
+        work = self.work()
+        result = run_daily_drafts(work, report, output_dir=self.root / "batch",
+                                  count=2, offline_writer=True)
+        self.assertEqual(result["uploaded_count"], 1, result)
+        self.assertEqual(result["failed"], [])
+        self.assertIn("lead_excerpt_too_short",
+                      [item.get("reason") for item in result["skipped"]])
+        self.assertTrue((self.root / "batch" / "daily-result.json").is_file())
+        self.assertTrue((self.root / "batch" / "daily-alert.json").is_file())
+        self.assertTrue((self.root / "batch" / "daily.log").is_file())
 
     def test_cli_uploads_five_offline_drafts_and_skips_them_the_next_run(self):
         report = leads(5, extra=[{

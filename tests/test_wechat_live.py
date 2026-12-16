@@ -20,7 +20,8 @@ from wechat_studio.adapter import CapabilityUnconfirmed, InvalidPayload, ResultU
 from wechat_studio.cli import main
 from wechat_studio.wechat_api import WechatQueryLimit, WechatRetryLimit
 from wechat_studio.wechat_connection import CAPABILITIES, connection_profile
-from wechat_studio.wechat_live import action_capabilities, build_live_adapter, run_live_action
+from wechat_studio.wechat_live import (_VerifiedProvider, action_capabilities,
+                                       build_live_adapter, run_live_action)
 from wechat_studio.wechat_tokens import (CredentialAccountMismatch, InvalidCredentials,
                                          WechatCredentials, account_fingerprint)
 
@@ -140,6 +141,123 @@ class GateRefusalTests(unittest.TestCase):
                                capabilities=action_capabilities("list-drafts"),
                                transport_factory=self.factory)
         self.assertEqual(self.factory.calls, [])
+
+
+    def test_non_callable_provider_refuses_before_transport(self):
+        with self.assertRaises(InvalidCredentials):
+            build_live_adapter(self.journal, complete_profile(), "not-callable",
+                               allow_live=True,
+                               capabilities=action_capabilities("list-drafts"),
+                               transport_factory=self.factory)
+        self.assertEqual(self.factory.calls, [])
+
+
+class RecordingAdapter:
+    """Dispatch target that only records; proves refusals precede any call."""
+
+    def __init__(self):
+        self.calls = []
+
+    def list_drafts(self, offset, count):
+        self.calls.append(("list_drafts", offset, count))
+        return {"total_count": 0}
+
+    def get_draft(self, media_id):
+        self.calls.append(("get_draft", media_id))
+        return {"media_id": media_id}
+
+    def upload_media(self, asset, operation_id):
+        self.calls.append(("upload_media", asset, operation_id))
+        return {"media_id": "uploaded"}
+
+    def create_draft(self, payload, operation_id):
+        self.calls.append(("create_draft", payload, operation_id))
+        return {"media_id": "created"}
+
+    def update_draft(self, media_id, payload, operation_id):
+        self.calls.append(("update_draft", media_id, payload, operation_id))
+        return {"media_id": media_id}
+
+
+class LiveDispatchTests(unittest.TestCase):
+    def test_action_capabilities_are_exact_per_action(self):
+        self.assertEqual(action_capabilities("list-drafts"),
+                         ("stable_token", "draft_list"))
+        self.assertEqual(action_capabilities("get-draft"),
+                         ("stable_token", "draft_read"))
+        self.assertEqual(action_capabilities("create-draft"),
+                         ("stable_token", "draft_create", "draft_read", "draft_list"))
+        self.assertEqual(action_capabilities("update-draft"),
+                         ("stable_token", "draft_update", "draft_read"))
+        self.assertEqual(action_capabilities("upload-media", {"role": "cover"}),
+                         ("stable_token", "cover_upload"))
+        self.assertEqual(action_capabilities("upload-media", {"role": "inline"}),
+                         ("stable_token", "inline_upload"))
+
+    def test_action_capabilities_refuse_unknown_actions_and_roles(self):
+        for action, asset in (("publish", None), ("", None), ("mass-send", None),
+                              ("upload-media", None), ("upload-media", {}),
+                              ("upload-media", {"role": "thumb"}),
+                              ("upload-media", "cover")):
+            with self.subTest(action=action, asset=asset):
+                with self.assertRaises(InvalidPayload):
+                    action_capabilities(action, asset)
+
+    def test_run_live_action_dispatches_each_action_exactly_once(self):
+        adapter = RecordingAdapter()
+        self.assertEqual(run_live_action("list-drafts", adapter, offset=5, count=3),
+                         {"total_count": 0})
+        self.assertEqual(run_live_action("get-draft", adapter, media_id="draft-1"),
+                         {"media_id": "draft-1"})
+        asset = {"id": "cover", "role": "cover"}
+        self.assertEqual(run_live_action("upload-media", adapter, asset=asset,
+                                         operation_id="op-1"), {"media_id": "uploaded"})
+        payload = {"title": "t"}
+        self.assertEqual(run_live_action("create-draft", adapter, payload=payload,
+                                         operation_id="op-2"), {"media_id": "created"})
+        self.assertEqual(run_live_action("update-draft", adapter, media_id="draft-1",
+                                         payload=payload, operation_id="op-3"),
+                         {"media_id": "draft-1"})
+        self.assertEqual(adapter.calls, [
+            ("list_drafts", 5, 3), ("get_draft", "draft-1"),
+            ("upload_media", asset, "op-1"), ("create_draft", payload, "op-2"),
+            ("update_draft", "draft-1", payload, "op-3")])
+
+    def test_run_live_action_refuses_missing_arguments_before_the_adapter(self):
+        adapter = RecordingAdapter()
+        refused = [
+            ("get-draft", {}),
+            ("upload-media", {"operation_id": "op-1"}),
+            ("upload-media", {"asset": {"role": "cover"}}),
+            ("create-draft", {"operation_id": "op-2"}),
+            ("create-draft", {"payload": {"title": "t"}}),
+            ("update-draft", {"payload": {"title": "t"}, "operation_id": "op-3"}),
+            ("update-draft", {"media_id": "draft-1", "operation_id": "op-3"}),
+            ("update-draft", {"media_id": "draft-1", "payload": {"title": "t"}}),
+            ("publish", {"media_id": "draft-1"}),
+            ("", {}),
+        ]
+        for action, kwargs in refused:
+            with self.subTest(action=action, kwargs=kwargs):
+                with self.assertRaises(InvalidPayload):
+                    run_live_action(action, adapter, **kwargs)
+        self.assertEqual(adapter.calls, [])
+
+    def test_verified_provider_returns_checked_credentials_then_delegates(self):
+        verified = WechatCredentials(APP_ID, APP_SECRET)
+        replacement = WechatCredentials(APP_ID, "ROTATED_MEMORY_SECRET")
+        calls = []
+
+        def provider():
+            calls.append("provider")
+            return replacement
+
+        wrapped = _VerifiedProvider(provider, verified)
+        self.assertIs(wrapped(), verified)
+        self.assertEqual(calls, [])
+        self.assertIs(wrapped(), replacement)
+        self.assertIs(wrapped(), replacement)
+        self.assertEqual(calls, ["provider", "provider"])
 
 
 class LiveWireTests(unittest.TestCase):

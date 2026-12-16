@@ -18,7 +18,7 @@ from wechat_studio.draft_release import (RELEASE_PATH, ReleaseClient, ReleaseHTT
 from wechat_studio.editorial import content_hash
 from wechat_studio.models import DEFAULT_MOCK_CONNECTION, ChatCompletionsClient, MockChatTransport
 from wechat_studio.safety import WorkflowError, canonical
-from wechat_studio.studio_flow import cite_lead, run_studio_flow
+from wechat_studio.studio_flow import cite_lead, rank_leads, run_studio_flow
 from wechat_studio.wechat_connection import CAPABILITIES, connection_profile
 from wechat_studio.wechat_http import WechatHTTPS
 from wechat_studio.wechat_tokens import (CredentialAccountMismatch, InvalidCredentials,
@@ -81,6 +81,132 @@ class StudioFlowTests(unittest.TestCase):
                                  cite_lead_ok=True, client=self.client({}))
         self.assertEqual(result["state"], "blocked")
         self.assertEqual(result["reason"], "no_citable_hot_lead")
+
+    def test_rank_leads_skips_non_string_fields_instead_of_crashing(self):
+        # Regression: a non-string title used to be sliced before its type
+        # check, leaking TypeError/KeyError out of the ranking pass.
+        malformed = [
+            ({"url": "http://example.com/a", "title": 123, "excerpt": EXCERPT,
+              "source": "wechat"}, "missing_https_url"),
+            ({"url": None, "title": {"a": 1}, "excerpt": EXCERPT,
+              "source": "wechat"}, "missing_https_url"),
+            ({"url": URL, "title": ["ab"], "excerpt": EXCERPT,
+              "source": "zhihu"}, "lead_title_invalid"),
+            ({"url": URL, "title": TITLE, "excerpt": 12345,
+              "source": "zhihu"}, "lead_excerpt_too_short"),
+            ({"url": URL, "title": TITLE, "excerpt": EXCERPT,
+              "source": "nope"}, "unsupported_source"),
+            ("not-a-row", "invalid_item"),
+        ]
+        for item, reason in malformed:
+            with self.subTest(item=item):
+                usable, skipped = rank_leads(
+                    {"provider": "tikhub", "items": [item]})
+                self.assertEqual(usable, [])
+                self.assertEqual([row["reason"] for row in skipped], [reason])
+        mixed = {"provider": "tikhub",
+                 "items": [malformed[0][0], report()["items"][0]]}
+        usable, skipped = rank_leads(mixed)
+        self.assertEqual([row["url"] for row in usable], [URL])
+        self.assertEqual([row["reason"] for row in skipped], ["missing_https_url"])
+        result = run_studio_flow(self.work, mixed, output_dir=self.root / "out")
+        self.assertEqual(result["state"], "leads_ready")
+        self.assertEqual(result["usable"], 1)
+
+    def test_cite_lead_rejects_malformed_items_with_workflow_errors(self):
+        good = report()["items"][0]
+        cases = [
+            ("not-a-dict", "invalid_source_url"),
+            ({key: value for key, value in good.items() if key != "url"},
+             "invalid_source_url"),
+            ({**good, "title": 123}, "lead_title_invalid"),
+            ({**good, "title": "  "}, "lead_title_invalid"),
+            ({**good, "excerpt": 12345}, "lead_excerpt_too_short"),
+            ({**good, "excerpt": "词 " * 10}, "lead_excerpt_too_short"),
+            ({key: value for key, value in good.items() if key != "source"},
+             "unsupported_source"),
+            ({**good, "source": "nope"}, "unsupported_source"),
+        ]
+        for item, code in cases:
+            with self.subTest(item=item):
+                with self.assertRaisesRegex(WorkflowError, code):
+                    cite_lead(item, category="ai_tools", now=NOW)
+        topic, _evidence = cite_lead(good, category="ai_tools", now=NOW)
+        self.assertEqual(topic["title"], TITLE)
+
+    def test_rank_and_cite_share_title_and_excerpt_yardsticks(self):
+        # Regression: rank admitted rows cite_lead then refused (excerpt
+        # measured before whitespace normalization, no upper bound, title
+        # term unchecked), aborting the flow instead of skipping the row.
+        spaced = "词  " * 40  # 118 chars stripped, 79 normalized
+        cases = [
+            ({"url": URL, "title": TITLE, "excerpt": spaced, "source": "zhihu"},
+             "lead_excerpt_too_short"),
+            ({"url": URL, "title": TITLE, "excerpt": "词 " * 6001, "source": "zhihu"},
+             "lead_excerpt_too_long"),
+            ({"url": URL, "title": "a            bbbb", "excerpt": EXCERPT,
+              "source": "zhihu"}, "lead_title_invalid"),
+        ]
+        for item, reason in cases:
+            with self.subTest(reason=reason):
+                usable, skipped = rank_leads({"provider": "tikhub", "items": [item]})
+                self.assertEqual(usable, [])
+                self.assertEqual([row["reason"] for row in skipped], [reason])
+                with self.assertRaisesRegex(WorkflowError, reason):
+                    cite_lead(item, category="ai_tools", now=NOW)
+        mixed = {"provider": "tikhub", "items": [cases[0][0], report()["items"][0]]}
+        result = run_studio_flow(self.work, mixed, output_dir=self.root / "out")
+        self.assertEqual(result["state"], "leads_ready")
+        self.assertEqual(result["usable"], 1)
+
+    def test_cover_errors_are_workflow_errors_not_bare_os_errors(self):
+        from wechat_studio.studio_flow import _cover
+        for cover_path in (self.root / "missing.png", self.root):
+            with self.subTest(cover_path=cover_path):
+                with self.assertRaisesRegex(WorkflowError, "cover_input_unreadable"):
+                    _cover(self.root / "out", cover_path, title=TITLE)
+        blocker = self.root / "blocker"
+        blocker.write_text("not a directory", encoding="utf-8")
+        with self.assertRaisesRegex(WorkflowError, "cover_output_unwritable"):
+            _cover(blocker, None, title=TITLE)
+        path = self.root / "report.json"
+        path.write_text(json.dumps(report()), encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(["--state", str(self.root / "cli.sqlite3"), "flow",
+                         "--from-report", str(path), "--cite-lead", "--offline-writer",
+                         "--cover", str(self.root / "missing.png"),
+                         "--output", str(self.root / "cli-out")])
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(out.getvalue()), {"error": "cover_input_unreadable"})
+
+    def test_draft_only_flow_auto_approves_and_uploads_without_a_reviewer(self):
+        # Regression: after the draft-only auto-approval the flow fell into
+        # the manual-approval branch, so it always stopped before upload
+        # (independent_reviewer_required, or not_awaiting_approval when a
+        # reviewer was given) and left an orphan "approved" row.
+        for reviewer in (None, "审核编辑"):
+            with self.subTest(reviewer=reviewer):
+                work = Workflow(self.root / f"draft-only-{reviewer}.sqlite3",
+                                config(draft_only_auto_approve=True), clock=lambda: NOW)
+                self.addCleanup(work.close)
+                result = run_studio_flow(
+                    work, report(), output_dir=self.root / f"out-{reviewer}",
+                    cite_lead_ok=True, offline_writer=True, confirm_upload=True,
+                    reviewer=reviewer)
+                self.assertEqual(result["state"], "draft_uploaded", result)
+                self.assertEqual(result["publications"], 0)
+                self.assertEqual(result["mass_sends"], 0)
+                self.assertEqual(result["release_status"], "skipped")
+                approve = [step for step in result["steps"] if step["name"] == "approve"]
+                self.assertEqual(len(approve), 1)
+                self.assertTrue(approve[0]["auto"])
+                rows = work.store.all()
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]["state"], "draft_uploaded")
+                self.assertEqual(rows[0]["approval"]["reviewer"], "草稿箱自动审核")
+                self.assertTrue(
+                    (self.root / f"out-{reviewer}" / "export" / "delivery.json").is_file())
 
     def test_cited_lead_reaches_approval_and_mock_upload_does_not_publish(self):
         topic, evidence = cite_lead(report()["items"][0], category="ai_tools", now=NOW)

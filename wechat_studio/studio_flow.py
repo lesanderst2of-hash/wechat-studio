@@ -38,16 +38,29 @@ def rank_leads(report):
             skipped.append({"reason": "invalid_item"})
             continue
         url, title, excerpt = item.get("url"), item.get("title") or "", item.get("excerpt") or ""
+        # A provider row with a non-string title/excerpt is a skippable row,
+        # not a crash: normalize before any slicing or strip() below.
+        if not isinstance(title, str):
+            title = ""
+        if not isinstance(excerpt, str):
+            excerpt = ""
         try:
             https_url(url)
         except WorkflowError:
             skipped.append({"title": title[:80], "reason": "missing_https_url"})
             continue
-        if not isinstance(title, str) or len(title.strip()) < 2:
+        # Rank with cite_lead's exact yardsticks (title term from the first
+        # 12 chars, whitespace-normalized excerpt within 80..12000) so a row
+        # rank admits can never be refused by cite_lead downstream.
+        if not isinstance(title, str) or len(title.strip()[:12].strip()) < 2:
             skipped.append({"url": url, "reason": "lead_title_invalid"})
             continue
-        if not isinstance(excerpt, str) or len(excerpt.strip()) < 80:
+        normalized = " ".join(excerpt.split()) if isinstance(excerpt, str) else ""
+        if len(normalized) < 80:
             skipped.append({"url": url, "title": title[:80], "reason": "lead_excerpt_too_short"})
+            continue
+        if len(normalized) > 12_000:
+            skipped.append({"url": url, "title": title[:80], "reason": "lead_excerpt_too_long"})
             continue
         if item.get("source") not in _PLATFORMS:
             skipped.append({"url": url, "reason": "unsupported_source"})
@@ -58,14 +71,24 @@ def rank_leads(report):
 
 def cite_lead(item, *, category, now, author="内容工作台", direction=None):
     """Turn one operator-accepted hot snippet into a topic plus one source."""
-    url = https_url(item["url"])
+    if not isinstance(item, dict):
+        raise WorkflowError("invalid_source_url")
+    url = https_url(item.get("url"))
+    if not isinstance(item.get("title"), str):
+        raise WorkflowError("lead_title_invalid")
     title = item["title"].strip()[:200]
-    excerpt = " ".join(item["excerpt"].split())
-    if not 80 <= len(excerpt) <= 12_000:
+    if not isinstance(item.get("excerpt"), str):
         raise WorkflowError("lead_excerpt_too_short")
+    excerpt = " ".join(item["excerpt"].split())
+    if len(excerpt) < 80:
+        raise WorkflowError("lead_excerpt_too_short")
+    if len(excerpt) > 12_000:
+        raise WorkflowError("lead_excerpt_too_long")
     term = title[:12].strip()
     if not 2 <= len(term) <= 40:
         raise WorkflowError("lead_title_invalid")
+    if item.get("source") not in _PLATFORMS:
+        raise WorkflowError("unsupported_source")
     topic_id = "t" + hashlib.sha256(url.encode()).hexdigest()[:20]
     safe_id(topic_id)
     article_id = "wx-" + topic_id
@@ -98,22 +121,31 @@ def cite_lead(item, *, category, now, author="内容工作台", direction=None):
 
 def _cover(output_dir, cover_path, title=""):
     out = Path(output_dir)
-    out.mkdir(parents=True, exist_ok=True)
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        raise WorkflowError("cover_output_unwritable") from None
     target = out / "cover.png"
     if cover_path is None:
         if isinstance(title, str) and len(title.strip()) >= 2:
-            target.write_bytes(render_title_cover(title))
+            data = render_title_cover(title)
             basis = "按标题在本地绘制的封面，没有使用第三方图片"
         else:
-            target.write_bytes(_placeholder_cover_bytes())
+            data = _placeholder_cover_bytes()
             basis = "热点成稿的占位封面，发表前可由人工替换"
     else:
-        data = Path(cover_path).read_bytes()
-        target.write_bytes(data)
+        try:
+            data = Path(cover_path).read_bytes()
+        except OSError:
+            raise WorkflowError("cover_input_unreadable") from None
         basis = "本轮命令提供的封面图"
+    try:
+        target.write_bytes(data)
+    except OSError:
+        raise WorkflowError("cover_output_unwritable") from None
     return {"id": "cover", "role": "cover", "scope": "wechat", "license": "self_created",
             "license_basis": basis, "owner": "内容工作台", "path": "cover.png",
-            "sha256": hashlib.sha256(target.read_bytes()).hexdigest()}
+            "sha256": hashlib.sha256(data).hexdigest()}
 
 
 def _ns(value):
@@ -342,11 +374,15 @@ def run_studio_flow(work, report, *, output_dir, category="ai_tools", cite_lead_
     elif not confirm_content:
         steps.append({"name": "approve", "status": "skipped", "reason": "confirm_content_not_set"})
         return stopped(_public(row, composed=True, citation="platform_snippet", **summary))
-    if not reviewer:
-        raise WorkflowError("independent_reviewer_required")
-    row = work.approve(row["id"], reviewer, {key: True for key in CHECKLIST},
-                       manual_ack=ack_manual_flags)
-    steps.append({"name": "approve", "status": "ok", "reviewer": reviewer})
+    else:
+        # Manual approval runs only outside draft-only mode: the auto-approve
+        # branch above already moved the row to "approved", and approving it
+        # again would fail with not_awaiting_approval before any upload.
+        if not reviewer:
+            raise WorkflowError("independent_reviewer_required")
+        row = work.approve(row["id"], reviewer, {key: True for key in CHECKLIST},
+                           manual_ack=ack_manual_flags)
+        steps.append({"name": "approve", "status": "ok", "reviewer": reviewer})
     if not confirm_upload:
         steps.append({"name": "upload", "status": "skipped", "reason": "confirm_upload_not_set"})
         return stopped(_public(row, composed=True, **summary))
