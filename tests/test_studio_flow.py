@@ -180,6 +180,24 @@ class StudioFlowTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual(json.loads(out.getvalue()), {"error": "cover_input_unreadable"})
 
+    def test_flow_live_without_wechat_connection_names_the_missing_input(self):
+        # Regression: the live branch passed a missing --wechat-connection
+        # straight to load_json(None), surfacing a bare "invalid_path"
+        # instead of the connection-required code the other live commands
+        # (daily-drafts, sync-articles) already report.
+        path = self.root / "report.json"
+        path.write_text(json.dumps(report()), encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(["--state", str(self.root / "cli-live.sqlite3"), "flow",
+                         "--from-report", str(path), "--offline-writer",
+                         "--output", str(self.root / "cli-live-out"),
+                         "--confirm-upload", "--allow-live",
+                         "--credentials-file", str(self.root / "credentials.json")])
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(out.getvalue()),
+                         {"error": "wechat_connection_required"})
+
     def test_draft_only_flow_auto_approves_and_uploads_without_a_reviewer(self):
         # Regression: after the draft-only auto-approval the flow fell into
         # the manual-approval branch, so it always stopped before upload

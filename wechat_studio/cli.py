@@ -58,7 +58,7 @@ def parser():
     flow.add_argument("--cite-lead", action="store_true",
                       help="把排名第一的热点摘要当作引用来源；不是独立核实，批准须--ack-manual-flags")
     flow.add_argument("--category", default="ai_tools")
-    flow.add_argument("--output", default="reports/flow")
+    flow.add_argument("--output", default=relocated("reports/flow"))
     flow.add_argument("--responses", help="Chat Completions 模拟响应；不请求外部模型")
     flow.add_argument("--offline-writer", action="store_true",
                       help="用本地模板按配置字数整理热点摘要；不调用外部模型，也不能代替事实核对")
@@ -535,6 +535,8 @@ def main(argv=None, clock=None):
                     from .wechat_live import build_live_adapter
                     if bool(args.credentials_file) == bool(args.prompt_wechat):
                         raise WorkflowError("credential_provider_selection_required")
+                    if not args.wechat_connection:
+                        raise WorkflowError("wechat_connection_required")
                     state_dir = Path(args.state).resolve().parent
                     journal = Path(args.journal).resolve() if args.journal else (
                         state_dir / "wechat-live.sqlite3")
@@ -554,6 +556,8 @@ def main(argv=None, clock=None):
                     def release_factory():
                         if bool(args.credentials_file) == bool(args.prompt_wechat):
                             raise WorkflowError("credential_provider_selection_required")
+                        if not args.wechat_connection:
+                            raise WorkflowError("wechat_connection_required")
                         state_dir = Path(args.state).resolve().parent
                         provider = (PromptCredentialProvider() if args.prompt_wechat
                                     else FileCredentialProvider(
@@ -688,6 +692,8 @@ def main(argv=None, clock=None):
                     from .wechat_live import build_live_adapter
                     if bool(args.credentials_file) == bool(args.prompt):
                         raise WorkflowError("credential_provider_selection_required")
+                    if not args.connection:
+                        raise WorkflowError("wechat_connection_required")
                     state_dir = Path(args.state).resolve().parent
                     journal = Path(args.journal).resolve() if args.journal else (
                         state_dir / "wechat-live.sqlite3")

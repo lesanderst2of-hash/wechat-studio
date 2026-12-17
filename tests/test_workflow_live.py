@@ -122,6 +122,22 @@ class UploadLiveCliTests(unittest.TestCase):
         self.assertEqual(args.credentials_file, "f.json")
         self.assertEqual(args.journal, "j.sqlite3")
 
+    def test_upload_live_without_connection_names_the_missing_input(self):
+        # Regression: a missing --connection reached load_json(None) and
+        # surfaced as "invalid_path" instead of "wechat_connection_required".
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = main(["--state", str(root / "wechat.sqlite3"),
+                             "upload", "some-id",
+                             "--live", "--allow-live", "--confirm-upload",
+                             "--credentials-file", str(root / "credentials.json")],
+                            clock=lambda: NOW)
+            self.assertEqual(code, 2)
+            self.assertEqual(json.loads(out.getvalue()),
+                             {"error": "wechat_connection_required"})
+
     def test_upload_live_cli_dispatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -11,7 +11,7 @@ from wechat_studio.cli import main
 from wechat_studio.collection import MockSourceTransport
 from wechat_studio.discovery import import_discovery_results
 from wechat_studio.models import DEFAULT_MOCK_CONNECTION, ChatCompletionsClient, MockChatTransport
-from wechat_studio.safety import canonical
+from wechat_studio.safety import WorkflowError, canonical
 from wechat_studio.workflow import Workflow
 
 URL = "https://api.zhihu.com/articles/555"
@@ -102,6 +102,43 @@ class ChainTests(unittest.TestCase):
         self.assertFalse(result["composed"])
         self.assertEqual(len(result["attempts"]), 2)
         self.assertTrue(all(a["stage"] == "enrich" for a in result["attempts"]))
+
+    def test_invalid_max_enrich_attempts_rejected_before_any_side_effect(self):
+        # 0 would try nothing yet report blocked_at_enrich; a negative cap
+        # slices candidates from the end (-1 tried all but the last).
+        rep = report(URL, "https://api.zhihu.com/articles/777")
+        for bad in (0, -1, -3, True, 1.5, "3", None):
+            with self.subTest(max_enrich_attempts=bad):
+                out_dir = self.root / ("bad-" + repr(bad))
+                with self.assertRaisesRegex(WorkflowError, "^invalid_max_attempts$"):
+                    run_chain(self.work, rep, transport=MockSourceTransport({}),
+                              output_dir=str(out_dir), max_enrich_attempts=bad)
+                self.assertFalse(out_dir.exists())
+        rows = self.work.store.db.execute("SELECT COUNT(*) FROM wc_topics").fetchone()
+        self.assertEqual(rows[0], 0)
+
+    def test_max_enrich_attempts_caps_the_candidates_tried(self):
+        rep = report(URL, "https://api.zhihu.com/articles/777")
+        result = run_chain(self.work, rep, transport=MockSourceTransport({}),
+                           output_dir=str(self.root / "capped"),
+                           max_enrich_attempts=1)
+        self.assertEqual(result["state"], "blocked_at_enrich")
+        self.assertEqual(len(result["attempts"]), 1)
+
+    def test_cli_non_positive_max_attempts_is_refused(self):
+        report_path = self.root / "report.json"
+        report_path.write_text(json.dumps(report(URL), ensure_ascii=False))
+        for bad in ("0", "-1"):
+            with self.subTest(max_attempts=bad):
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    code = main(["--state", str(self.root / "cli-bad.sqlite3"),
+                                 "chain", "--from-report", str(report_path),
+                                 "--output", str(self.root / "o-bad"),
+                                 "--max-attempts", bad])
+                self.assertEqual(code, 2)
+                self.assertEqual(json.loads(output.getvalue()),
+                                 {"error": "invalid_max_attempts"})
 
     def test_cli_keyword_without_live_search_is_refused(self):
         output = io.StringIO()

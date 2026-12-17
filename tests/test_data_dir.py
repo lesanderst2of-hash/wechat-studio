@@ -37,11 +37,19 @@ class DataDirTests(unittest.TestCase):
         with patch.dict(os.environ, {"WECHAT_STUDIO_DATA": "/var/lib/wechat-studio"}):
             demo = parser().parse_args(["demo"])
             chain = parser().parse_args(["chain", "--from-report", "report.json"])
+            flow = parser().parse_args(["flow"])
             revised = parser().parse_args(["revise", "--input", "in.json"])
         self.assertEqual(demo.state, "/var/lib/wechat-studio/state/wechat.sqlite3")
         self.assertEqual(demo.output, "/var/lib/wechat-studio/reports/demo")
         self.assertEqual(chain.output, "/var/lib/wechat-studio/reports/chain")
+        self.assertEqual(flow.output, "/var/lib/wechat-studio/reports/flow")
         self.assertEqual(revised.output, "/var/lib/wechat-studio/reports/revised")
+
+    def test_flow_output_keeps_historical_default_when_unset(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("WECHAT_STUDIO_DATA", None)
+            flow = parser().parse_args(["flow"])
+        self.assertEqual(flow.output, "reports/flow")
 
     def test_explicit_paths_are_not_rewritten(self):
         with patch.dict(os.environ, {"WECHAT_STUDIO_DATA": "/var/lib/wechat-studio"}):

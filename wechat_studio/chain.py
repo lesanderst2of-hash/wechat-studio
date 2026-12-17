@@ -113,6 +113,11 @@ def run_chain(work, report, *, transport, allow_network=False, client=None,
     chain writes a clearly-marked placeholder PNG into the output directory;
     the human replaces or confirms it at the approval step like any cover.
     """
+    # A non-positive cap is never a real request: 0 would try nothing yet
+    # report blocked_at_enrich, and a negative value would slice candidates
+    # from the end. Reject before importing or writing anything.
+    if type(max_enrich_attempts) is not int or max_enrich_attempts < 1:
+        raise WorkflowError("invalid_max_attempts")
     imported = import_discovery_results(work.store, report, work.cfg, category=category)
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
