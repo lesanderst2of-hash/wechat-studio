@@ -51,6 +51,29 @@ class DataDirTests(unittest.TestCase):
             flow = parser().parse_args(["flow"])
         self.assertEqual(flow.output, "reports/flow")
 
+    def test_preview_dir_defaults_follow_data_dir(self):
+        with patch.dict(os.environ, {"WECHAT_STUDIO_DATA": "/var/lib/wechat-studio"}):
+            sync = parser().parse_args(["sync-articles"])
+            upload = parser().parse_args(["upload-article", "--input", "article.md"])
+        self.assertEqual(sync.preview_dir, "/var/lib/wechat-studio/output/previews")
+        self.assertEqual(upload.preview_dir, "/var/lib/wechat-studio/output/previews")
+
+    def test_preview_dir_keeps_historical_default_when_unset(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("WECHAT_STUDIO_DATA", None)
+            sync = parser().parse_args(["sync-articles"])
+            upload = parser().parse_args(["upload-article", "--input", "article.md"])
+        self.assertEqual(sync.preview_dir, "output/previews")
+        self.assertEqual(upload.preview_dir, "output/previews")
+
+    def test_explicit_preview_dir_is_not_rewritten(self):
+        with patch.dict(os.environ, {"WECHAT_STUDIO_DATA": "/var/lib/wechat-studio"}):
+            sync = parser().parse_args(["sync-articles", "--preview-dir", "custom/previews"])
+            upload = parser().parse_args(
+                ["upload-article", "--input", "article.md", "--preview-dir", "custom/previews"])
+        self.assertEqual(sync.preview_dir, "custom/previews")
+        self.assertEqual(upload.preview_dir, "custom/previews")
+
     def test_explicit_paths_are_not_rewritten(self):
         with patch.dict(os.environ, {"WECHAT_STUDIO_DATA": "/var/lib/wechat-studio"}):
             args = parser().parse_args([
@@ -86,6 +109,41 @@ class DataDirTests(unittest.TestCase):
             self.assertFalse(status["upload_enabled"])
             self.assertTrue((data / "state" / "wechat.sqlite3").is_file())
             self.assertFalse((cwd / "state").exists())
+
+    def test_preview_only_writes_into_the_data_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cwd, data = root / "checkout", root / "data"
+            cwd.mkdir()
+            folder = root / "articles" / "demo-article"
+            folder.mkdir(parents=True)
+            (folder / "index.md").write_text(
+                "---\n"
+                "title: 数据目录预览\n"
+                "author: 内容工作室\n"
+                "abstract: 验证预览写入数据目录。\n"
+                "theme: default\n"
+                "---\n\n"
+                "这是正文第一段，用来验证预览落点。\n",
+                encoding="utf-8")
+            env = {
+                "PATH": os.defpath,
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONIOENCODING": "utf-8",
+                "PYTHONPATH": str(ROOT),
+                "WECHAT_STUDIO_DATA": str(data),
+            }
+            result = subprocess.run(
+                [sys.executable, "-m", "wechat_studio", "sync-articles",
+                 "--articles", str(root / "articles"), "--preview-only"],
+                cwd=cwd, env=env, text=True, capture_output=True, timeout=20, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            item = json.loads(result.stdout)["articles"][0]
+            self.assertEqual(item["status"], "preview")
+            self.assertTrue((data / "output" / "previews" / "demo-article.html").is_file())
+            self.assertTrue(Path(item["preview"]).is_file())
+            self.assertFalse((cwd / "output").exists())
 
 
 if __name__ == "__main__":
