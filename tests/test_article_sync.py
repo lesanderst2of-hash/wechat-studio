@@ -220,6 +220,36 @@ class ArticleSyncTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out.getvalue())["articles"], [])
 
+    def test_article_live_gates_refuse_before_building_any_adapter(self):
+        # The article commands share _article_adapter's live gates with
+        # the other live commands but had no CLI-level coverage: --live
+        # needs --allow-live, exactly one credential provider, and a
+        # connection declaration, in that order, before any adapter or
+        # journal exists. The credentials path is never read here.
+        cases = [
+            (["sync-articles", "--live"], "draft_upload_live_not_authorized"),
+            (["upload-article", "--input", "a.md", "--live"],
+             "draft_upload_live_not_authorized"),
+            (["sync-articles", "--live", "--allow-live"],
+             "credential_provider_selection_required"),
+            (["sync-articles", "--live", "--allow-live",
+              "--credentials-file", "credentials.json", "--prompt-wechat"],
+             "credential_provider_selection_required"),
+            (["sync-articles", "--live", "--allow-live",
+              "--credentials-file", "credentials.json"],
+             "wechat_connection_required"),
+        ]
+        for argv, error in cases:
+            with self.subTest(argv=argv):
+                state_dir = self.root / f"gate-{error}-{len(argv)}"
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    code = main(["--state", str(state_dir / "wechat.sqlite3")] + argv)
+                self.assertEqual(code, 2)
+                self.assertEqual(json.loads(out.getvalue()), {"error": error})
+                self.assertFalse((state_dir / "article-sync-api.sqlite3").exists())
+                self.assertFalse((state_dir / "article-sync-mock.sqlite3").exists())
+
 
 class MultipartLimitTests(unittest.TestCase):
     def test_http_layer_accepts_jpeg_and_mp4_and_still_rejects_a_one_megabyte_jpeg(self):

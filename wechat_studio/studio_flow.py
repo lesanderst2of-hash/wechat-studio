@@ -226,8 +226,12 @@ def _compose(topic, evidence, assets, client, cfg, now):
     except WorkflowError as error:
         if error.code not in _RETRYABLE or client.simulation is not False:
             raise
-        retry = {**topic, "brief": (topic["brief"] + "\n上一稿未通过本地校验："
-                                    + error.code + "。请按字数、标题长度和原文短摘重写。")[:3000]}
+        # Keep the rewrite note inside the 3000-char brief limit _topic
+        # enforces: truncating the appended note away would retry the
+        # identical brief. Mirror _topic's summary fallback for the brief.
+        note = "\n上一稿未通过本地校验：" + error.code + "。请按字数、标题长度和原文短摘重写。"
+        brief = topic.get("brief", topic.get("summary"))
+        retry = {**topic, "brief": brief[:3000 - len(note)] + note}
         drafted = generate_draft(retry, evidence, assets, client, cfg=cfg, now=now)
     reviewed = independent_review(drafted["article"], topic, evidence, client, cfg=cfg, now=now)
     return drafted, reviewed

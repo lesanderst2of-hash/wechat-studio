@@ -159,6 +159,87 @@ class StudioFlowTests(unittest.TestCase):
         self.assertEqual(result["state"], "leads_ready")
         self.assertEqual(result["usable"], 1)
 
+    def _compose_with(self, topic, outcomes, simulation=False, calls=None):
+        # outcomes: WorkflowError codes to raise, then a drafted payload.
+        # Pass calls=[] to inspect attempts even when _compose raises.
+        from types import SimpleNamespace
+
+        from wechat_studio.studio_flow import _compose
+
+        if calls is None:
+            calls = []
+        reviews = []
+
+        def fake_generate(candidate, evidence, assets, client, cfg=None, now=None):
+            calls.append(candidate)
+            outcome = outcomes[len(calls) - 1]
+            if isinstance(outcome, str):
+                raise WorkflowError(outcome)
+            return outcome
+
+        def fake_review(article, candidate, evidence, client, cfg=None, now=None):
+            reviews.append(candidate)
+            return {"passed": True}
+
+        with patch("wechat_studio.studio_flow.generate_draft", fake_generate), \
+                patch("wechat_studio.studio_flow.independent_review", fake_review):
+            result = _compose(topic, [], [], SimpleNamespace(simulation=simulation),
+                              {}, NOW)
+        return result, calls, reviews
+
+    def test_compose_live_retry_keeps_rewrite_note_within_brief_limit(self):
+        # Regression: the retry appended its rewrite note and then sliced
+        # to 3000, so a full-length brief (cite_lead truncates to 3000)
+        # retried byte-identical with the note and error code cut off.
+        drafted = {"article": {"id": "a1"}}
+        topic = {"topic_id": "t1", "brief": "词" * 3000}
+        (result, reviewed), calls, reviews = self._compose_with(
+            topic, ["composition_quality_insufficient", drafted])
+        self.assertEqual(result, drafted)
+        self.assertTrue(reviewed["passed"])
+        self.assertEqual(len(calls), 2)
+        retry_brief = calls[1]["brief"]
+        self.assertEqual(len(retry_brief), 3000)
+        self.assertTrue(retry_brief.startswith("词" * 100))
+        self.assertTrue(retry_brief.endswith(
+            "\n上一稿未通过本地校验：composition_quality_insufficient"
+            "。请按字数、标题长度和原文短摘重写。"))
+        self.assertNotEqual(retry_brief, topic["brief"])
+        self.assertEqual(topic["brief"], "词" * 3000)
+        self.assertEqual(reviews, [topic])
+
+    def test_compose_live_retry_accepts_summary_only_topic(self):
+        # Regression: composition._topic accepts summary as the brief,
+        # but the retry read topic["brief"] and leaked a bare KeyError.
+        drafted = {"article": {"id": "a1"}}
+        topic = {"topic_id": "t2", "summary": "摘要简报"}
+        _result, calls, _reviews = self._compose_with(
+            topic, ["composition_topic_mismatch", drafted])
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(calls[1]["brief"].startswith("摘要简报\n上一稿未通过本地校验："))
+        self.assertIn("composition_topic_mismatch", calls[1]["brief"])
+        self.assertNotIn("brief", topic)
+
+    def test_compose_retries_only_live_retryable_errors_once(self):
+        drafted = {"article": {"id": "a1"}}
+        topic = {"topic_id": "t3", "brief": "简报"}
+        calls = []
+        with self.assertRaisesRegex(WorkflowError, "composition_quality_insufficient"):
+            self._compose_with(topic, ["composition_quality_insufficient", drafted],
+                               simulation=True, calls=calls)
+        self.assertEqual(len(calls), 1)
+        calls = []
+        with self.assertRaisesRegex(WorkflowError, "composition_topic_invalid"):
+            self._compose_with(topic, ["composition_topic_invalid", drafted],
+                               calls=calls)
+        self.assertEqual(len(calls), 1)
+        calls = []
+        with self.assertRaisesRegex(WorkflowError, "composition_claim_unsupported"):
+            self._compose_with(topic, ["composition_claim_unsupported",
+                                       "composition_claim_unsupported", drafted],
+                               calls=calls)
+        self.assertEqual(len(calls), 2)
+
     def test_cover_errors_are_workflow_errors_not_bare_os_errors(self):
         from wechat_studio.studio_flow import _cover
         for cover_path in (self.root / "missing.png", self.root):
