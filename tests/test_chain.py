@@ -117,6 +117,30 @@ class ChainTests(unittest.TestCase):
         rows = self.work.store.db.execute("SELECT COUNT(*) FROM wc_topics").fetchone()
         self.assertEqual(rows[0], 0)
 
+    def test_bad_cover_is_refused_before_any_import(self):
+        # A missing/non-PNG cover used to raise a bare OSError (or fail at
+        # compose) after the topics were already imported.
+        rep = report(URL)
+        not_png = self.root / "cover.jpg"
+        not_png.write_bytes(b"\xff\xd8\xff\xe0not-a-png")
+        cases = [(self.root / "missing.png", "cover_input_unreadable"),
+                 (self.root, "cover_input_unreadable"),
+                 (not_png, "cover_png_required")]
+        for cover_path, code in cases:
+            with self.subTest(cover_path=str(cover_path)):
+                out_dir = self.root / ("out-" + code + "-" + cover_path.name)
+                with self.assertRaisesRegex(WorkflowError, "^" + code + "$"):
+                    run_chain(self.work, rep, transport=MockSourceTransport({}),
+                              output_dir=str(out_dir), cover_path=str(cover_path))
+                self.assertFalse(out_dir.exists())
+        blocked = self.root / "blocked-output"
+        blocked.write_text("a file, not a directory")
+        with self.assertRaisesRegex(WorkflowError, "^cover_output_unwritable$"):
+            run_chain(self.work, rep, transport=MockSourceTransport({}),
+                      output_dir=str(blocked))
+        rows = self.work.store.db.execute("SELECT COUNT(*) FROM wc_topics").fetchone()
+        self.assertEqual(rows[0], 0)
+
     def test_max_enrich_attempts_caps_the_candidates_tried(self):
         rep = report(URL, "https://api.zhihu.com/articles/777")
         result = run_chain(self.work, rep, transport=MockSourceTransport({}),

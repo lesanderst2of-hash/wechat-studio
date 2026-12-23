@@ -6,6 +6,7 @@ Nothing in this module deletes article files, commits, or pushes.
 """
 
 import hashlib
+import sqlite3
 from pathlib import Path
 
 from .adapter import AdapterError
@@ -225,11 +226,20 @@ def sync_one(article, *, adapter, store, record, record_file, preview_dir, updat
     notes = []
     for video in article["videos"]:
         notes.append(f"视频 {video['ref']} 不会写入正文，需在公众号编辑器手动插入。")
-    preview = write_preview(article, Path(preview_dir), local_url, notes)
+    try:
+        preview = write_preview(article, Path(preview_dir), local_url, notes)
+    except OSError:
+        return _result(article, status="error", error="article_preview_unwritable",
+                       message="本地预览无法写入，未上传，也未写入记录。")
     if preview_only:
         return _result(article, status="preview", preview=str(preview),
                        message="只生成了本地预览，没有上传。")
-    row = _lookup(store, article["path"])
+    try:
+        row = _lookup(store, article["path"])
+    except sqlite3.Error:
+        return _result(article, status="error", error="article_state_unreadable",
+                       preview=str(preview),
+                       message="本地状态无法读取，未上传，也未写入记录。")
     recorded = _record_row(record, article["path"])
     verified = recorded is not None or (row is not None and row["state"] == "verified")
     previous_hash = (recorded or row or {}).get("content_hash")
@@ -244,8 +254,11 @@ def sync_one(article, *, adapter, store, record, record_file, preview_dir, updat
                        verified=True, preview=str(preview),
                        message="该路径已经上传并核对过，不重复上传。")
     if verified and previous_hash != article["content_hash"] and not update:
-        _remember(store, article["path"], article["content_hash"], media_id,
-                  "content_changed", "content_changed")
+        # Keep the verified marker and the uploaded hash: overwriting either
+        # would make a later run (e.g. with the record file missing) treat
+        # this as a brand-new article and create a duplicate draft.
+        _remember(store, article["path"], previous_hash, media_id,
+                  "verified", "content_changed")
         return _result(article, status="skipped", reason="content_changed", media_id=media_id,
                        verified=True, preview=str(preview),
                        message="内容有变化，默认不重复上传，也未调用 draft_update。")
@@ -254,7 +267,10 @@ def sync_one(article, *, adapter, store, record, record_file, preview_dir, updat
             code = image_limit_problem(image["path"])
             if code:
                 detail = limit_detail(image["path"], code)
-                _remember(store, article["path"], article["content_hash"], media_id, "error", code)
+                if verified:
+                    _remember(store, article["path"], previous_hash, media_id, "verified", code)
+                else:
+                    _remember(store, article["path"], article["content_hash"], media_id, "error", code)
                 return _result(article, status="error", error=code, detail=detail,
                                preview=str(preview), message=detail)
         if (row is not None and row["state"] == "unverified" and row["media_id"]
@@ -300,6 +316,14 @@ def sync_one(article, *, adapter, store, record, record_file, preview_dir, updat
     except (AdapterError, WorkflowError, OSError) as ex:
         code = getattr(ex, "code", "article_upload_failed")
         unverified = bool(media_id) and code in {"draft_verify_failed", "draft_not_found", "result_unknown"}
+        if verified and not unverified:
+            # A failed update attempt must not erase the verified draft link;
+            # otherwise a later run without the record file would create a
+            # duplicate draft instead of retrying the update.
+            _remember(store, article["path"], previous_hash, media_id, "verified", code)
+            return _result(article, status="error", error=code, media_id=media_id,
+                           verified=True, preview=str(preview),
+                           message="更新或核对失败，原已核对草稿的记录保留，仓库文件保留。")
         _remember(store, article["path"], article["content_hash"], media_id if unverified else None,
                   "unverified" if unverified else "error", code)
         return _result(article, status="error", error=code, media_id=media_id if unverified else None,
@@ -319,9 +343,16 @@ def sync_articles(articles_dir, *, store, adapter, record_file, preview_dir, upd
                              "publications": 0, "mass_sends": 0,
                              "message": "文章无法解析，未上传，也未写入记录。"})
             continue
-        articles.append(sync_one(parsed, adapter=adapter, store=store, record=record,
-                                 record_file=record_file, preview_dir=preview_dir,
-                                 update=update, preview_only=preview_only))
+        try:
+            articles.append(sync_one(parsed, adapter=adapter, store=store, record=record,
+                                     record_file=record_file, preview_dir=preview_dir,
+                                     update=update, preview_only=preview_only))
+        except (WorkflowError, OSError, sqlite3.Error) as ex:
+            articles.append({"path": parsed["path"], "status": "error",
+                             "error": getattr(ex, "code", "article_sync_failed"),
+                             "verified": False, "media_id": None,
+                             "publications": 0, "mass_sends": 0,
+                             "message": "该篇同步失败，未写入 verified 记录，批次继续。"})
     return {"publications": 0, "mass_sends": 0,
             "simulation": True if adapter is None else adapter.simulation,
             "record": str(Path(record_file)),

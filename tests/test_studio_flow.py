@@ -412,6 +412,22 @@ class StudioFlowTests(unittest.TestCase):
         self.assertEqual(article["title"], "人工智能摘要怎么读")
         self.assertNotIn("不能直接当事实", article["title"])
 
+    def test_offline_writer_supports_large_body_limits(self):
+        # Regression: config allows body_min_chars up to 5000, but the offline
+        # template chunked its body into fixed 500-char paragraphs, so any
+        # minimum above ~4000 exceeded the schema's 8-paragraph cap and the
+        # offline writer always failed composition_quality_insufficient.
+        work = Workflow(self.root / "large.sqlite3",
+                        config(body_min_chars=4500, body_max_chars=6000),
+                        clock=lambda: NOW)
+        self.addCleanup(work.close)
+        result = run_studio_flow(work, report(), output_dir=self.root / "large-out",
+                                 cite_lead_ok=True, offline_writer=True)
+        self.assertEqual(result["state"], "awaiting_approval")
+        self.assertEqual(result["writer"], "offline_template")
+        review = next(step for step in result["steps"] if step["name"] == "rule_review")
+        self.assertTrue(4500 <= review["body_chars"] <= 6000)
+
     def test_offline_writer_conflicts_with_live_model(self):
         path = self.root / "report.json"
         path.write_text(json.dumps(report()), encoding="utf-8")

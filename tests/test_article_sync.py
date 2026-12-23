@@ -9,9 +9,11 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from wechat_studio.article_files import image_limit_problem, parse_article, render_html
+from wechat_studio.article_files import (_plain, image_limit_problem, parse_article,
+                                         parse_front_matter, render_html)
 from wechat_studio.article_sync import sync_articles
 from wechat_studio.cli import main
+from wechat_studio.safety import WorkflowError
 from wechat_studio.store import Store
 from wechat_studio.wechat_api import MockWechatHTTP, WechatAPIAdapter, _GET
 
@@ -70,6 +72,45 @@ class ArticleLayoutTests(unittest.TestCase):
         ink = render_html({**article, "theme": "ink"}, lambda ref: ref)
         self.assertIn("color:#6b3a2a", ink)
         self.assertNotIn("<video", ink)
+
+    def test_plain_digest_keeps_leading_numbers_and_strips_real_markers(self):
+        self.assertEqual(_plain("2026年新款发布，值得一看。"), "2026年新款发布，值得一看。")
+        self.assertEqual(_plain("3.5倍性能提升。"), "3.5倍性能提升。")
+        self.assertEqual(_plain("# 标题\n\n1. 第一项\n- 列表\n> 引用"), "标题 第一项 列表 引用")
+        with TemporaryDirectory() as temp:
+            folder = write_article(Path(temp), abstract="",
+                                   body="2026年最值得关注的三个变化，逐个说清。\n")
+            article = parse_article(folder)
+            self.assertTrue(article["digest"].startswith("2026年最值得关注"))
+
+    def test_unclosed_bold_stays_literal_instead_of_an_empty_em(self):
+        with TemporaryDirectory() as temp:
+            folder = write_article(Path(temp), body="价格 **未闭合的强调。\n\n正常 **加粗** 收尾。\n")
+            html = render_html(parse_article(folder), lambda ref: ref)
+            self.assertIn("**未闭合的强调", html)
+            self.assertIn("<strong", html)
+            self.assertNotIn("<em", html)
+
+    def test_front_matter_tolerates_bom_crlf_and_fence_whitespace(self):
+        # Files saved by Windows editors: UTF-8 BOM, CRLF endings, trailing
+        # spaces on the fences, and a closing fence at EOF with no body yet.
+        meta, body = parse_front_matter(
+            "\ufeff--- \r\ntitle: 标题\r\nauthor: 作者\r\n---\t\r\n正文。\r\n")
+        self.assertEqual(meta, {"title": "标题", "author": "作者"})
+        self.assertEqual(body, "正文。\r\n")
+        meta, body = parse_front_matter("---\ntitle: 标题\nauthor: 作者\n---")
+        self.assertEqual(meta["title"], "标题")
+        self.assertEqual(body, "")
+        for bad in ("title: 标题\n---\n正文", "---\ntitle: 标题\n正文",
+                    "----\ntitle: 标题\n---\n正文", None):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(WorkflowError, "^article_front_matter_invalid$"):
+                    parse_front_matter(bad)
+        with TemporaryDirectory() as temp:
+            folder = write_article(Path(temp))
+            source = folder / "index.md"
+            source.write_bytes(b"\xef\xbb\xbf" + source.read_bytes())
+            self.assertEqual(parse_article(folder)["title"], "插图、图注和并排")
 
     def test_body_image_limit_follows_uploadimg_not_the_ten_megabyte_material_cap(self):
         with TemporaryDirectory() as temp:
@@ -199,6 +240,107 @@ class ArticleSyncTests(unittest.TestCase):
         self.assertEqual(second["articles"][0]["status"], "error")
         self.assertEqual([call["path"] for call in transport.calls].count("/cgi-bin/draft/add"), 1)
         self.assertFalse(self.record.exists())
+
+    def test_content_changed_without_record_never_creates_a_second_draft(self):
+        folder = write_article(self.articles)
+        first = self.sync()
+        self.assertEqual(first["articles"][0]["status"], "uploaded")
+        uploaded_hash = first["articles"][0]["content_hash"]
+        self.record.unlink()
+        (folder / "index.md").write_text(
+            (folder / "index.md").read_text(encoding="utf-8") + "\n多写一句。\n", encoding="utf-8")
+        for _ in range(2):
+            changed = self.sync()
+            self.assertEqual(changed["articles"][0]["status"], "skipped")
+            self.assertEqual(changed["articles"][0]["reason"], "content_changed")
+            self.assertEqual(
+                [call["path"] for call in self.transport.calls].count("/cgi-bin/draft/add"), 1)
+            self.assertEqual(
+                [call["path"] for call in self.transport.calls].count("/cgi-bin/draft/update"), 0)
+        row = self.store.db.execute(
+            "SELECT content_hash, state FROM wc_article_files").fetchone()
+        self.assertEqual(row["state"], "verified")
+        self.assertEqual(row["content_hash"], uploaded_hash)
+        updated = self.sync(update=True)
+        self.assertEqual(updated["articles"][0]["status"], "uploaded")
+        self.assertEqual(
+            [call["path"] for call in self.transport.calls].count("/cgi-bin/draft/add"), 1)
+        self.assertEqual(
+            [call["path"] for call in self.transport.calls].count("/cgi-bin/draft/update"), 1)
+
+    def test_failed_update_without_record_keeps_the_verified_link(self):
+        folder = write_article(self.articles)
+        self.assertEqual(self.sync()["articles"][0]["status"], "uploaded")
+        self.record.unlink()
+        (folder / "index.md").write_text(
+            (folder / "index.md").read_text(encoding="utf-8") + "\n多写一句。\n", encoding="utf-8")
+        original = self.transport.request
+        attempts = {"n": 0}
+
+        def request(method, path, **kwargs):
+            if path == "/cgi-bin/draft/update":
+                attempts["n"] += 1
+                return {"errcode": 45009, "errmsg": "simulated update failure"}
+            return original(method, path, **kwargs)
+
+        self.transport.request = request
+        failed = self.sync(update=True)
+        self.assertEqual(failed["articles"][0]["status"], "error")
+        self.assertTrue(failed["articles"][0]["verified"])
+        self.assertEqual(attempts["n"], 1)
+        self.transport.request = original
+        changed = self.sync()
+        self.assertEqual(changed["articles"][0]["reason"], "content_changed")
+        self.assertEqual(
+            [call["path"] for call in self.transport.calls].count("/cgi-bin/draft/add"), 1)
+        updated = self.sync(update=True)
+        self.assertEqual(updated["articles"][0]["status"], "uploaded")
+        self.assertEqual(
+            [call["path"] for call in self.transport.calls].count("/cgi-bin/draft/add"), 1)
+        self.assertEqual(
+            [call["path"] for call in self.transport.calls].count("/cgi-bin/draft/update"), 1)
+
+    def test_preview_failure_is_per_article_and_the_batch_continues(self):
+        write_article(self.articles, slug="a-one")
+        write_article(self.articles, slug="b-two")
+        blocker = self.root / "blocker"
+        blocker.write_text("not a directory", encoding="utf-8")
+        refused = sync_articles(self.articles, store=self.store, adapter=self.adapter,
+                                record_file=self.record, preview_dir=blocker)
+        self.assertEqual([item["status"] for item in refused["articles"]], ["error", "error"])
+        self.assertEqual([item["error"] for item in refused["articles"]],
+                         ["article_preview_unwritable", "article_preview_unwritable"])
+        self.assertFalse(self.record.exists())
+        self.assertEqual(
+            [call["path"] for call in self.transport.calls].count("/cgi-bin/draft/add"), 0)
+        recovered = self.sync()
+        self.assertEqual([item["status"] for item in recovered["articles"]],
+                         ["uploaded", "uploaded"])
+
+    def test_record_loss_backfills_and_unverified_recovers_without_a_new_draft(self):
+        write_article(self.articles)
+        first = self.sync()
+        media_id = first["articles"][0]["media_id"]
+        self.record.unlink()
+        backfilled = self.sync()
+        self.assertEqual(backfilled["articles"][0]["status"], "skipped")
+        self.assertEqual(backfilled["articles"][0]["reason"], "unchanged")
+        self.assertEqual(backfilled["articles"][0]["media_id"], media_id)
+        record = json.loads(self.record.read_text(encoding="utf-8"))
+        self.assertEqual(record["articles"][0]["media_id"], media_id)
+        self.record.unlink()
+        with self.store.transaction() as db:
+            db.execute("UPDATE wc_article_files SET state='unverified'")
+        gets = [call["path"] for call in self.transport.calls].count(_GET)
+        recovered = self.sync()
+        self.assertEqual(recovered["articles"][0]["status"], "uploaded")
+        self.assertEqual(recovered["articles"][0]["media_id"], media_id)
+        self.assertIn("没有新建草稿", recovered["articles"][0]["message"])
+        self.assertEqual(
+            [call["path"] for call in self.transport.calls].count("/cgi-bin/draft/add"), 1)
+        self.assertGreater([call["path"] for call in self.transport.calls].count(_GET), gets)
+        record = json.loads(self.record.read_text(encoding="utf-8"))
+        self.assertEqual(record["articles"][0]["media_id"], media_id)
 
     def test_cli_lists_the_record_and_the_sync_module_does_not_push(self):
         source = Path("wechat_studio/article_sync.py").read_text(encoding="utf-8")

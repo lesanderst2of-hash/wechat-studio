@@ -118,17 +118,29 @@ def run_chain(work, report, *, transport, allow_network=False, client=None,
     # from the end. Reject before importing or writing anything.
     if type(max_enrich_attempts) is not int or max_enrich_attempts < 1:
         raise WorkflowError("invalid_max_attempts")
-    imported = import_discovery_results(work.store, report, work.cfg, category=category)
-    out = Path(output_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    cover_file = out / "cover.png"
+    # Validate the cover before importing anything: a missing or non-PNG
+    # cover used to surface as a bare OSError after the topics were already
+    # imported, leaving side effects behind a failed command. Error codes
+    # match studio_flow._cover and article_sync's cover gate.
     if cover_path is not None:
-        cover_bytes = Path(cover_path).read_bytes()
+        try:
+            cover_bytes = Path(cover_path).read_bytes()
+        except OSError:
+            raise WorkflowError("cover_input_unreadable") from None
+        if not cover_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise WorkflowError("cover_png_required")
         placeholder = False
     else:
         cover_bytes = _placeholder_cover_bytes()
         placeholder = True
-    cover_file.write_bytes(cover_bytes)
+    out = Path(output_dir)
+    cover_file = out / "cover.png"
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+        cover_file.write_bytes(cover_bytes)
+    except OSError:
+        raise WorkflowError("cover_output_unwritable") from None
+    imported = import_discovery_results(work.store, report, work.cfg, category=category)
     assets = [{"id": "chain-cover", "role": "cover", "scope": "wechat",
                "license": "self_created",
                "license_basis": "一键链路生成的占位封面，批准前由人工替换或确认"

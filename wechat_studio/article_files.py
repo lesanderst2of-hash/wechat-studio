@@ -59,20 +59,28 @@ def _esc(value):
 
 
 def parse_front_matter(text):
-    if not isinstance(text, str) or not text.startswith("---\n"):
+    if not isinstance(text, str):
         raise WorkflowError("article_front_matter_invalid")
-    end = text.find("\n---\n", 4)
-    if end < 0:
+    # Windows editors commonly save a UTF-8 BOM, CRLF endings, and trailing
+    # spaces on the fence lines; none of those change the article's meaning.
+    if text.startswith("\ufeff"):
+        text = text[1:]
+    opening = re.match(r"---[ \t]*\r?\n", text)
+    if opening is None:
+        raise WorkflowError("article_front_matter_invalid")
+    rest = text[opening.end():]
+    closing = re.search(r"(?m)^---[ \t]*(?:\r?\n|$)", rest)
+    if closing is None:
         raise WorkflowError("article_front_matter_invalid")
     meta = {}
-    for line in text[4:end].splitlines():
+    for line in rest[:closing.start()].splitlines():
         if not line.strip():
             continue
         key, sep, value = line.partition(":")
         if not sep or not key.strip() or key.strip() in meta:
             raise WorkflowError("article_front_matter_invalid")
         meta[key.strip()] = value.strip()
-    return meta, text[end + 5:]
+    return meta, rest[closing.end():]
 
 
 def _inside(folder, ref):
@@ -215,7 +223,9 @@ def limit_detail(path, code):
 
 def _plain(body):
     text = _IMAGE.sub("", body)
-    text = re.sub(r"^[#>\-\d.]+\s*", "", text, flags=re.M)
+    # Strip only real line markers; a bare leading number is body text
+    # (e.g. "2026年…"), and an ordered-list marker needs its dot and space.
+    text = re.sub(r"^[ \t]*(?:#{1,6}[ \t]*|>[ \t]?|[-*][ \t]+|\d+\.[ \t]+)", "", text, flags=re.M)
     text = text.replace("**", "").replace("*", "").replace("`", "")
     return re.sub(r"\s+", " ", text).strip()
 
@@ -229,6 +239,11 @@ def _render_text(text, style):
                 parts.append(f'<strong style="{style["strong"]}">{_esc(text[index + 2:end])}</strong>')
                 index = end + 2
                 continue
+            # Unclosed bold stays literal; falling through to the italic
+            # branch would match the second star and emit an empty <em>.
+            parts.append("**")
+            index += 2
+            continue
         if text.startswith("*", index):
             end = text.find("*", index + 1)
             if end != -1 and "\n" not in text[index + 1:end]:

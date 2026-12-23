@@ -185,8 +185,13 @@ def _offline_payload(topic, evidence, cfg):
         break
     if not minimum <= _ns(heading + body) <= maximum:
         raise WorkflowError("composition_quality_insufficient")
-    paragraphs = [body[i:i + 500] for i in range(0, len(body), 500)]
-    if not 1 <= len(paragraphs) <= 8:
+    # The writer schema allows at most 8 paragraphs of 2000 chars in the one
+    # section, while config permits body limits up to 5000..10000: a fixed
+    # 500-char chunk would make every such legal config fail here. Widen the
+    # chunk only as far as the paragraph cap requires.
+    chunk = max(500, -(-len(body) // 8))
+    paragraphs = [body[i:i + chunk] for i in range(0, len(body), chunk)]
+    if not 1 <= len(paragraphs) <= 8 or any(len(p) > 2000 for p in paragraphs):
         raise WorkflowError("composition_quality_insufficient")
     title = topic["title"].strip()[:32]
     if len(title) < 2:
