@@ -320,6 +320,22 @@ class DailyDraftTests(unittest.TestCase):
         self.assertGreaterEqual(
             sum(1 for item in skipped["skipped"] if item.get("reason") == "topic_already_used"), 5)
 
+    def test_cli_connection_without_responses_is_refused(self):
+        # Regression: daily-drafts silently ignored --connection given
+        # without --responses, unlike chain/compose/revise.
+        report_path = self.root / "report.json"
+        report_path.write_text(json.dumps(leads(1)), encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(["--state", str(self.root / "daily.sqlite3"), "daily-drafts",
+                         "--from-report", str(report_path), "--offline-writer",
+                         "--connection", str(self.root / "unused-profile.json"),
+                         "--output", str(self.root / "batch")])
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(out.getvalue())["error"],
+                         "mock_model_responses_required")
+        self.assertFalse((self.root / "batch").exists())
+
     def test_daily_command_has_no_publish_switch(self):
         with redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit):

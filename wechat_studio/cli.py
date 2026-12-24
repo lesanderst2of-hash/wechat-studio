@@ -471,6 +471,8 @@ def main(argv=None, clock=None):
                 if args.allow_network:
                     if not cfg["source_network_enabled"]:
                         raise WorkflowError("source_network_disabled")
+                    if args.enrich_responses:
+                        raise WorkflowError("explicit_live_source_configuration_required")
                     from .http_reader import PublicHTTPSReader
                     transport = PublicHTTPSReader(cfg["source_allowed_domains"],
                                                   allow_network=True)
@@ -513,6 +515,8 @@ def main(argv=None, clock=None):
                     raise WorkflowError("release_disabled_by_draft_only_policy")
                 if args.offline_writer and args.responses:
                     raise WorkflowError("flow_writer_conflict")
+                if args.connection and not args.responses:
+                    raise WorkflowError("mock_model_responses_required")
                 if args.release and not args.confirm_release:
                     raise WorkflowError("release_confirmation_required")
                 if args.from_report:
@@ -582,6 +586,8 @@ def main(argv=None, clock=None):
                 from .daily_drafts import run_daily_drafts
                 if args.offline_writer and args.responses:
                     raise WorkflowError("flow_writer_conflict")
+                if args.connection and not args.responses:
+                    raise WorkflowError("mock_model_responses_required")
                 if args.upload_live != args.allow_live:
                     raise WorkflowError("draft_upload_live_not_authorized")
                 if cfg.get("draft_only_auto_approve") is not True:

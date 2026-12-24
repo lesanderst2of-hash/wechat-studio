@@ -173,6 +173,30 @@ class ChainTests(unittest.TestCase):
         self.assertEqual(json.loads(output.getvalue())["error"],
                          "chain_live_search_not_enabled")
 
+    def test_cli_cannot_mix_live_network_and_mock_enrich_responses(self):
+        # Regression: chain silently preferred the real network and ignored
+        # --enrich-responses when both were given; collect-feeds/enrich-topic
+        # refuse the same mix via source_transport.
+        report_path = self.root / "report.json"
+        report_path.write_text(json.dumps(report(URL), ensure_ascii=False))
+        cfg_path = self.root / "cfg.json"
+        cfg_path.write_text(json.dumps({"source_network_enabled": True,
+                                        "source_allowed_domains": ["example.com"]}))
+        responses_path = self.root / "enrich.json"
+        responses_path.write_text(json.dumps({}))
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = main(["--config", str(cfg_path),
+                         "--state", str(self.root / "cli-mix.sqlite3"),
+                         "chain", "--from-report", str(report_path),
+                         "--allow-network",
+                         "--enrich-responses", str(responses_path),
+                         "--output", str(self.root / "chain-mix-out")])
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(output.getvalue())["error"],
+                         "explicit_live_source_configuration_required")
+        self.assertFalse((self.root / "chain-mix-out").exists())
+
     def test_cli_from_report_runs_and_writes_chain_result(self):
         rep = report(URL)
         report_path = self.root / "report.json"

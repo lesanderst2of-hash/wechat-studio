@@ -440,6 +440,25 @@ class StudioFlowTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual(json.loads(out.getvalue())["error"], "flow_writer_conflict")
 
+    def test_cli_connection_without_responses_is_refused(self):
+        # Regression: flow silently ignored --connection given without
+        # --responses (help says it only works with --responses), unlike
+        # chain/compose/revise which refuse with this error code.
+        path = self.root / "report.json"
+        path.write_text(json.dumps(report()), encoding="utf-8")
+        for extra in ([], ["--cite-lead", "--offline-writer"]):
+            with self.subTest(extra=extra):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    code = main(["--state", str(self.root / "cli.sqlite3"), "flow",
+                                 "--from-report", str(path), *extra,
+                                 "--connection", str(self.root / "unused-profile.json"),
+                                 "--output", str(self.root / "cli-out")])
+                self.assertEqual(code, 2)
+                self.assertEqual(json.loads(out.getvalue())["error"],
+                                 "mock_model_responses_required")
+                self.assertFalse((self.root / "cli-out").exists())
+
     def test_cli_lists_leads_without_a_model(self):
         path = self.root / "report.json"
         path.write_text(json.dumps(report()), encoding="utf-8")
