@@ -1,8 +1,12 @@
+import io
+import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from wechat_studio.cli import main
 from wechat_studio.feedback import import_feedback, recommendations
 from wechat_studio.safety import WorkflowError, https_url, screen_secrets
 from wechat_studio.sources import fetch_original
@@ -111,6 +115,28 @@ class FeedbackSourceTests(unittest.TestCase):
                       'https://example.com?access_token=should-never-log'):
             with self.assertRaises(WorkflowError):
                 screen_secrets(value)
+
+
+class FeedbackCliTests(unittest.TestCase):
+    def test_input_mismatch_is_refused_before_state_is_created(self):
+        # recommend used to ignore --input silently (a nonexistent file
+        # still exited 0 after creating the state store); import without
+        # --input likewise created the store before refusing.
+        cases = [
+            (['feedback', 'recommend', '--input', 'missing.json'],
+             'feedback_input_only_for_import'),
+            (['feedback', 'import'], 'feedback_input_required'),
+        ]
+        with tempfile.TemporaryDirectory() as temp:
+            for index, (argv, error) in enumerate(cases):
+                with self.subTest(argv=argv):
+                    state_dir = Path(temp) / f'refuse-{index}'
+                    out = io.StringIO()
+                    with redirect_stdout(out):
+                        code = main(['--state', str(state_dir / 'wechat.sqlite3')] + argv)
+                    self.assertEqual(code, 2)
+                    self.assertEqual(json.loads(out.getvalue()), {'error': error})
+                    self.assertFalse(state_dir.exists())
 
 
 if __name__ == '__main__':

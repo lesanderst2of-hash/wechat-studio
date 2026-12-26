@@ -392,6 +392,35 @@ class ArticleSyncTests(unittest.TestCase):
                 self.assertFalse((state_dir / "article-sync-api.sqlite3").exists())
                 self.assertFalse((state_dir / "article-sync-mock.sqlite3").exists())
 
+    def test_article_preview_and_allow_live_without_live_are_refused(self):
+        # --preview-only used to bypass the live gates entirely, so
+        # --preview-only --live --allow-live silently previewed instead of
+        # uploading, and --allow-live alone silently fell back to the mock
+        # adapter. daily-drafts already refuses the allow-without-live
+        # combination; the article commands now refuse both before the
+        # store (and any preview/record output) is created.
+        cases = [
+            (["sync-articles", "--preview-only", "--live", "--allow-live"],
+             "preview_only_conflicts_with_live_upload"),
+            (["sync-articles", "--preview-only", "--allow-live"],
+             "preview_only_conflicts_with_live_upload"),
+            (["upload-article", "--input", "a.md", "--preview-only", "--live"],
+             "preview_only_conflicts_with_live_upload"),
+            (["sync-articles", "--allow-live"],
+             "draft_upload_live_not_authorized"),
+            (["upload-article", "--input", "a.md", "--allow-live"],
+             "draft_upload_live_not_authorized"),
+        ]
+        for index, (argv, error) in enumerate(cases):
+            with self.subTest(argv=argv):
+                state_dir = self.root / f"refuse-{index}"
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    code = main(["--state", str(state_dir / "wechat.sqlite3")] + argv)
+                self.assertEqual(code, 2)
+                self.assertEqual(json.loads(out.getvalue()), {"error": error})
+                self.assertFalse(state_dir.exists())
+
 
 class MultipartLimitTests(unittest.TestCase):
     def test_http_layer_accepts_jpeg_and_mp4_and_still_rejects_a_one_megabyte_jpeg(self):

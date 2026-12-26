@@ -138,6 +138,23 @@ class UploadLiveCliTests(unittest.TestCase):
             self.assertEqual(json.loads(out.getvalue()),
                              {"error": "wechat_connection_required"})
 
+    def test_upload_allow_live_without_live_is_refused(self):
+        # --allow-live alone used to fall through to the mock upload, so a
+        # caller who consented to a real upload silently got a simulation.
+        # daily-drafts and the article commands refuse the same
+        # combination; --dry-run keeps its documented ignore-live behavior.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = main(["--state", str(root / "wechat.sqlite3"),
+                             "upload", "some-id",
+                             "--allow-live", "--confirm-upload"],
+                            clock=lambda: NOW)
+            self.assertEqual(code, 2)
+            self.assertEqual(json.loads(out.getvalue()),
+                             {"error": "draft_upload_live_not_authorized"})
+
     def test_upload_live_cli_dispatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

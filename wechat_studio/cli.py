@@ -199,7 +199,7 @@ def parser():
     upload.add_argument("--journal", help="真实接口独立操作日志SQLite，默认与状态库同目录")
     feedback = sub.add_parser("feedback")
     feedback.add_argument("action", choices=("import", "recommend"))
-    feedback.add_argument("--input")
+    feedback.add_argument("--input", help="import 时必填的反馈 JSON；recommend 不接受")
     articles = sub.add_parser("sync-articles", help="扫描 articles/ 并只上传到草稿箱；不发表、不群发、不删除、不推送")
     articles.add_argument("--articles", default="articles", help="文章根目录，每篇一个子目录，内含 index.md")
     articles.add_argument("--update", action="store_true", help="内容哈希变化时调用 draft_update；默认跳过并记 content_changed")
@@ -265,6 +265,10 @@ def _article_command(args):
     if args.command == "list-uploaded-articles":
         print(json.dumps(list_record(record), ensure_ascii=False, indent=2))
         return 0
+    if args.preview_only and (args.live or args.allow_live):
+        raise WorkflowError("preview_only_conflicts_with_live_upload")
+    if args.allow_live and not args.live:
+        raise WorkflowError("draft_upload_live_not_authorized")
     store = Store(args.state)
     try:
         adapter = None if args.preview_only else _article_adapter(args)
@@ -297,6 +301,14 @@ def main(argv=None, clock=None):
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0 if result["ready"] else EXIT_BLOCKED
         cfg = settings(args.config)
+        if args.command == "feedback":
+            # --input belongs to import only; recommend used to ignore it
+            # silently (even a nonexistent file exited 0), so refuse both
+            # mismatches before the state store is created.
+            if args.action == "import" and not args.input:
+                raise WorkflowError("feedback_input_required")
+            if args.action == "recommend" and args.input:
+                raise WorkflowError("feedback_input_only_for_import")
         if args.command in {"sync-articles", "upload-article", "list-uploaded-articles"}:
             return _article_command(args)
         if args.command == "wechat-journal":
@@ -691,6 +703,8 @@ def main(argv=None, clock=None):
                     {k: args.confirm_content for k in CHECKLIST}, manual_ack=args.ack_manual_flags)
                 result = {"id": result["id"], "state": result["state"], "approval": result["approval"]}
             elif args.command == "upload":
+                if args.allow_live and not args.live and not args.dry_run:
+                    raise WorkflowError("draft_upload_live_not_authorized")
                 if args.dry_run:
                     result = work.draft_plan(args.id)
                 elif args.live:
@@ -721,8 +735,6 @@ def main(argv=None, clock=None):
                     result = {k: result[k] for k in ("id", "state", "receipt", "reason")}
             elif args.command == "feedback":
                 if args.action == "import":
-                    if not args.input:
-                        raise WorkflowError("feedback_input_required")
                     result = import_feedback(work.store, load_json(args.input))
                 else:
                     result = recommendations(work.store, cfg)
